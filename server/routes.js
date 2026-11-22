@@ -318,7 +318,7 @@ router.post("/courses/:id/quiz", profileGuard, wrap(async (req, res) => {
   try {
     // Même synthèse + même répartition => on réutilise le quiz déjà généré (0 appel IA)
     const cacheHash = sha256(
-      JSON.stringify(course.summary) + `|${quizConfig.qcm}-${quizConfig.vrai_faux}-${quizConfig.texte_a_trous}`
+      JSON.stringify(course.summary) + `|${quizConfig.qcm}-${quizConfig.vrai_faux}-${quizConfig.texte_a_trous}|fmt2`
     );
     let questions = null;
     let fromCache = false;

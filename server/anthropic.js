@@ -51,7 +51,9 @@ Format attendu :
       "question": "Question ici ?",
       "options": ["A", "B", "C", "D"],
       "answer": "A",
-      "explanation": "Explication courte",
+      "explanation": "Pourquoi A est juste",
+      "why_not": "Pourquoi B, C et D sont faux ou tentants",
+      "tip": "Astuce pour retenir",
       "points": 10,
       "difficulty": "facile"
     },
@@ -60,7 +62,9 @@ Format attendu :
       "type": "vrai_faux",
       "question": "Affirmation à évaluer.",
       "answer": true,
-      "explanation": "Explication courte",
+      "explanation": "Pourquoi c'est vrai",
+      "why_not": "Piège classique à éviter",
+      "tip": "Astuce pour retenir",
       "points": 5,
       "difficulty": "facile"
     },
@@ -70,14 +74,21 @@ Format attendu :
       "question": "La ____ est la capitale de la France.",
       "answer": "Paris",
       "hint": "Ville lumière",
-      "explanation": "Explication courte",
+      "explanation": "Pourquoi cette réponse",
+      "why_not": "Erreur classique à éviter",
+      "tip": "Astuce pour retenir",
       "points": 15,
       "difficulty": "moyen"
     }
   ]
 }
 Varie les difficultés. Respecte exactement la répartition demandée.
-Pour les QCM, la valeur de "answer" doit être EXACTEMENT l'une des chaînes de "options".`;
+Pour les QCM, la valeur de "answer" doit être EXACTEMENT l'une des chaînes de "options".
+
+Pédagogie (important) : pour CHAQUE question, ajoute ces champs, en français simple, concis :
+- "explanation" : pourquoi la bonne réponse est juste (1 à 2 phrases).
+- "why_not" : pour un QCM, pourquoi les autres choix sont faux ou tentants (1 à 2 phrases courtes). Pour vrai_faux et texte_a_trous, le piège ou l'erreur classique à éviter (1 phrase).
+- "tip" : une astuce mémo courte pour retenir (moyen mnémotechnique, image, lien logique), 1 phrase.`;
 }
 
 // Extrait un objet JSON d'une réponse, même entourée de ```json ou de texte
@@ -231,6 +242,7 @@ export async function generateQuiz(summary, quizConfig) {
         content: `Voici la synthèse du cours :\n${JSON.stringify(summary)}\n\n${buildQuizPrompt(quizConfig)}`,
       },
     ],
+    maxTokens: 8000,
   });
 
   let parsed;
@@ -257,6 +269,8 @@ function sanitizeQuestions(list) {
       type: q.type,
       question: q.question.slice(0, 600),
       explanation: String(q.explanation || "").slice(0, 600),
+      ...(q.why_not ? { why_not: String(q.why_not).slice(0, 500) } : {}),
+      ...(q.tip ? { tip: String(q.tip).slice(0, 300) } : {}),
       points: Number.isFinite(Number(q.points)) && Number(q.points) > 0 ? Math.round(Number(q.points)) : 10,
       difficulty: ["facile", "moyen", "difficile"].includes(q.difficulty) ? q.difficulty : "moyen",
     };

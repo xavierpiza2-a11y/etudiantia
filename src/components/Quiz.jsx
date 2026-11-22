@@ -330,6 +330,16 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene })
               {lastCorrect ? `✅ +${current.points} pts !` : "❌ Pas tout à fait…"}
             </p>
             <p className="feedback-explanation">{current.explanation}</p>
+            {current.why_not && (
+              <p className="feedback-note feedback-whynot">
+                <strong>🔍 Pièges :</strong> {current.why_not}
+              </p>
+            )}
+            {current.tip && (
+              <p className="feedback-note feedback-tip">
+                <strong>💡 Astuce :</strong> {current.tip}
+              </p>
+            )}
           </div>
         )}
       </div>

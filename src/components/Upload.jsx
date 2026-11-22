@@ -61,25 +61,37 @@ const STEP_LABELS = {
   error: "Une erreur est survenue",
 };
 
-// ── Composant Caméra ─────────────────────────────────
+// ── Composant Caméra (plein écran portrait + flash) ──
 function CameraCapture({ onCapture, onClose }) {
   const videoRef = useRef();
+  const streamRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(null);
+  const [torchOk, setTorchOk] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
 
   useEffect(() => {
-    let stream;
     let cancelled = false;
     const start = async () => {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1080 },
+            height: { ideal: 1920 },
+          },
+          audio: false,
         });
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
+        streamRef.current = stream;
         videoRef.current.srcObject = stream;
+        // Le flash (torche) n'existe que sur certains navigateurs (Android/Chrome surtout)
+        const track = stream.getVideoTracks()[0];
+        const caps = track?.getCapabilities?.();
+        setTorchOk(!!caps && "torch" in caps);
         setReady(true);
       } catch (e) {
         setError("Impossible d'accéder à la caméra : " + e.message);
@@ -88,53 +100,86 @@ function CameraCapture({ onCapture, onClose }) {
     start();
     return () => {
       cancelled = true;
-      stream?.getTracks().forEach((t) => t.stop());
+      streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
 
+  const toggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return;
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: next }] });
+      setTorchOn(next);
+    } catch {
+      setTorchOk(false); // non pris en charge : on masque le bouton
+    }
+  };
+
+  // On enregistre exactement la zone visible à l'écran (plein écran portrait)
   const capture = () => {
     const video = videoRef.current;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    const boxW = video.clientWidth || 1;
+    const boxH = video.clientHeight || 1;
+    const boxRatio = boxW / boxH;
+    let sw = vw;
+    let sh = vh;
+    if (vw / vh > boxRatio) sw = vh * boxRatio; // vidéo plus large que l'écran : on rogne les côtés
+    else sh = vw / boxRatio; // vidéo plus haute : on rogne haut/bas
+    const sx = (vw - sw) / 2;
+    const sy = (vh - sh) / 2;
     const canvas = document.createElement("canvas");
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext("2d").drawImage(video, 0, 0);
-    canvas.toBlob((blob) => {
-      if (blob) onCapture(blob);
-    }, "image/jpeg", 0.92);
+    canvas.width = Math.round(sw);
+    canvas.height = Math.round(sh);
+    canvas.getContext("2d").drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (blob) onCapture(blob);
+      },
+      "image/jpeg",
+      0.92
+    );
   };
 
   return (
-    <div className="camera-overlay">
-      <div className="camera-modal">
-        <div className="camera-header">
-          <span className="camera-title">📷 Appareil photo</span>
-          <button className="camera-close" onClick={onClose}>✕</button>
+    <div className="camera-overlay camera-full">
+      {error ? (
+        <div className="camera-error">
+          <p>{error}</p>
+          <button className="btn-reset" onClick={onClose}>Fermer</button>
         </div>
-        {error ? (
-          <div className="camera-error">
-            <p>{error}</p>
-            <button className="btn-reset" onClick={onClose}>Fermer</button>
-          </div>
-        ) : (
-          <>
-            <div className="camera-viewfinder">
-              <video ref={videoRef} autoPlay playsInline muted className="camera-video" />
-              {!ready && <div className="camera-loading">Démarrage de la caméra…</div>}
-              <div className="camera-frame" />
-            </div>
-            <div className="camera-controls">
+      ) : (
+        <>
+          <video ref={videoRef} autoPlay playsInline muted className="camera-video-full" />
+          {!ready && <div className="camera-loading">Démarrage de la caméra…</div>}
+          <div className="camera-frame-full" />
+          <div className="camera-topbar">
+            <button className="camera-round" onClick={onClose} aria-label="Fermer">✕</button>
+            {torchOk && (
               <button
-                className="camera-shutter"
-                onClick={capture}
-                disabled={!ready}
-                aria-label="Prendre la photo"
+                className={`camera-round ${torchOn ? "camera-round-on" : ""}`}
+                onClick={toggleTorch}
+                aria-pressed={torchOn}
+                aria-label={torchOn ? "Éteindre le flash" : "Allumer le flash"}
               >
-                <div className="shutter-inner" />
+                {torchOn ? "⚡ Flash" : "⚡ Off"}
               </button>
-            </div>
-          </>
-        )}
-      </div>
+            )}
+          </div>
+          <div className="camera-bottombar">
+            <button
+              className="camera-shutter"
+              onClick={capture}
+              disabled={!ready}
+              aria-label="Prendre la photo"
+            >
+              <div className="shutter-inner" />
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
