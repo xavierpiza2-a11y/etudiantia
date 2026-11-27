@@ -1,7 +1,7 @@
 {
   "name": "etudiantia",
   "private": true,
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Étudiant IA — scanne tes cours, génère des quiz, progresse avec XP et badges. Auto-hébergé (Docker).",
   "type": "module",
   "engines": {

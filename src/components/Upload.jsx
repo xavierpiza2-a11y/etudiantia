@@ -62,13 +62,15 @@ const STEP_LABELS = {
 };
 
 // ── Composant Caméra (plein écran portrait + flash) ──
-function CameraCapture({ onCapture, onClose }) {
+function CameraCapture({ onCapture, onClose, onNative }) {
   const videoRef = useRef();
   const streamRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(null);
-  const [torchOk, setTorchOk] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
+  const [torchMsg, setTorchMsg] = useState("");
+  // Téléphone / tablette : on affiche toujours le bouton flash (la détection du navigateur n'est pas fiable)
+  const isTouch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
 
   useEffect(() => {
     let cancelled = false;
@@ -88,10 +90,6 @@ function CameraCapture({ onCapture, onClose }) {
         }
         streamRef.current = stream;
         videoRef.current.srcObject = stream;
-        // Le flash (torche) n'existe que sur certains navigateurs (Android/Chrome surtout)
-        const track = stream.getVideoTracks()[0];
-        const caps = track?.getCapabilities?.();
-        setTorchOk(!!caps && "torch" in caps);
         setReady(true);
       } catch (e) {
         setError("Impossible d'accéder à la caméra : " + e.message);
@@ -104,16 +102,31 @@ function CameraCapture({ onCapture, onClose }) {
     };
   }, []);
 
+  // Le navigateur n'annonce pas toujours la torche : on essaie vraiment, et on explique si ça échoue
   const toggleTorch = async () => {
     const track = streamRef.current?.getVideoTracks()[0];
     if (!track) return;
     const next = !torchOn;
+    setTorchMsg("");
     try {
       await track.applyConstraints({ advanced: [{ torch: next }] });
+      const reglages = track.getSettings?.() || {};
+      if (next && "torch" in reglages && reglages.torch === false) {
+        throw new Error("le navigateur a ignoré la demande");
+      }
       setTorchOn(next);
-    } catch {
-      setTorchOk(false); // non pris en charge : on masque le bouton
+    } catch (e) {
+      setTorchOn(false);
+      const caps = track.getCapabilities?.() || {};
+      const annonce = "torch" in caps ? "torche annoncée" : "torche non annoncée";
+      setTorchMsg(`Flash indisponible sur cette caméra (${e?.name || "erreur"} — ${annonce}). Essaie « Appareil photo du téléphone ».`);
     }
+  };
+
+  // Ouvre l'appareil photo natif du téléphone (qui a toujours son flash)
+  const ouvrirNatif = () => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    onNative?.();
   };
 
   // On enregistre exactement la zone visible à l'écran (plein écran portrait)
@@ -157,7 +170,7 @@ function CameraCapture({ onCapture, onClose }) {
           <div className="camera-frame-full" />
           <div className="camera-topbar">
             <button className="camera-round" onClick={onClose} aria-label="Fermer">✕</button>
-            {torchOk && (
+            {isTouch && ready && (
               <button
                 className={`camera-round ${torchOn ? "camera-round-on" : ""}`}
                 onClick={toggleTorch}
@@ -168,7 +181,13 @@ function CameraCapture({ onCapture, onClose }) {
               </button>
             )}
           </div>
+          {torchMsg && <div className="camera-torch-msg" role="status">{torchMsg}</div>}
           <div className="camera-bottombar">
+            {onNative && (
+              <button className="camera-native" onClick={ouvrirNatif}>
+                📱 Appareil photo du téléphone
+              </button>
+            )}
             <button
               className="camera-shutter"
               onClick={capture}
@@ -332,7 +351,14 @@ export default function Upload({ onComplete }) {
   return (
     <div className="upload-container">
       {showCamera && (
-        <CameraCapture onCapture={handleCameraCapture} onClose={() => setShowCamera(false)} />
+        <CameraCapture
+          onCapture={handleCameraCapture}
+          onClose={() => setShowCamera(false)}
+          onNative={() => {
+            setShowCamera(false);
+            cameraInputRef.current?.click();
+          }}
+        />
       )}
 
       {!isProcessing ? (
