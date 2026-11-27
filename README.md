@@ -1,4 +1,4 @@
-# 🎓 StudyAI (etudiantia)
+# 🎓 Etudiantia
 
 Scanne tes cours en photo, laisse l'IA (Claude) créer un résumé et des quiz, puis progresse avec XP, niveaux, badges et séries de jours.
 

@@ -23,7 +23,7 @@ const MESSAGES = {
 };
 
 // Événement envoyé quand la session n'est plus valable (cookie expiré, profil désactivé…)
-export const SESSION_INVALID_EVENT = "studyai:session-invalid";
+export const SESSION_INVALID_EVENT = "etudiantia:session-invalid";
 
 async function request(method, path, body) {
   let res;

@@ -30,7 +30,7 @@ export default function KeyScreen({ onSuccess }) {
     <div className="login-screen">
       <form className="login-card" onSubmit={submit}>
         <Mascot mood="happy" size={130} />
-        <h1 className="login-title">StudyAI</h1>
+        <h1 className="login-title">Etudiantia</h1>
         <p className="login-subtitle">Entre la clé d'accès pour continuer.</p>
 
         <div className="key-field">

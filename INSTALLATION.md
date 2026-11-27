@@ -1,4 +1,4 @@
-# 📘 Mode d'emploi — installer StudyAI sur une VM Ubuntu (Freebox)
+# 📘 Mode d'emploi — installer Etudiantia sur une VM Ubuntu (Freebox)
 
 Ce guide t'accompagne de zéro jusqu'à l'application qui tourne chez toi, avec mise à jour automatique.
 Compte environ **30 à 45 minutes** la première fois (la plus grande partie est l'attente de la construction de l'image Docker).
@@ -53,7 +53,7 @@ Compte environ **30 à 45 minutes** la première fois (la plus grande partie est
 1. Va sur **<https://console.anthropic.com>** et crée un compte.
 2. Dans **Billing** (facturation), ajoute un moyen de paiement et un peu de crédit (quelques euros suffisent pour commencer).
 3. *(Recommandé)* Définis une **limite de dépense mensuelle** dans les paramètres de facturation.
-4. Dans **API Keys**, clique sur **Create Key**, donne-lui un nom (ex. `studyai-freebox`) et **copie la clé** (elle commence par `sk-ant-`). Elle ne sera plus affichée ensuite : garde-la sous la main pour l'étape 7.
+4. Dans **API Keys**, clique sur **Create Key**, donne-lui un nom (ex. `etudiantia-freebox`) et **copie la clé** (elle commence par `sk-ant-`). Elle ne sera plus affichée ensuite : garde-la sous la main pour l'étape 7.
 
 > 🔐 Cette clé donne accès à ton crédit. Elle restera uniquement dans le fichier `.env` de ta VM : elle n'est jamais envoyée aux navigateurs et n'est jamais commitée sur GitHub.
 
@@ -64,7 +64,7 @@ Compte environ **30 à 45 minutes** la première fois (la plus grande partie est
 1. Sur un ordinateur du réseau, ouvre **<http://mafreebox.freebox.fr>** et connecte-toi à **Freebox OS**.
 2. Ouvre l'application **Machines virtuelles** (aussi appelée « VM »).
 3. Clique sur **Ajouter une VM** et renseigne :
-   - **Nom** : `studyai` (au choix)
+   - **Nom** : `etudiantia` (au choix)
    - **Système** : choisis une image **Ubuntu Server récente** (24.04 LTS ou 22.04 LTS si elle est proposée dans la liste).
    - **Stockage** : emplacement = le disque interne/SSD de la Freebox ; **taille du disque : 16 Go minimum** (30 Go recommandé : les photos de cours s'accumulent).
    - **Processeurs** : 2 (1 minimum).
@@ -95,7 +95,7 @@ Depuis ton ordinateur (Terminal / PowerShell) :
 ssh NOM-UTILISATEUR@IP-DE-LA-VM
 ```
 
-Accepte l'empreinte (`yes`) puis saisis le mot de passe. Tu es connecté si tu vois une invite du type `utilisateur@studyai:~$`.
+Accepte l'empreinte (`yes`) puis saisis le mot de passe. Tu es connecté si tu vois une invite du type `utilisateur@etudiantia:~$`.
 
 Mets le système à jour et installe les outils de base :
 
@@ -221,7 +221,7 @@ docker compose logs --tail 20
 Tu dois voir dans les journaux :
 
 ```
-🎓 StudyAI (etudiantia) v2.0.0 démarré sur le port 3000
+🎓 Etudiantia v2.0.0 démarré sur le port 3000
    Données : /data
 ```
 
@@ -338,7 +338,7 @@ La coupure lors d'une vraie mise à jour dure environ une à deux minutes.
 ```bash
 cd ~/etudiantia
 docker compose stop
-tar czf ~/studyai-data-$(date +%F).tar.gz data
+tar czf ~/etudiantia-data-$(date +%F).tar.gz data
 docker compose start
 ```
 

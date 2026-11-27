@@ -1,6 +1,6 @@
 {
-  "name": "StudyAI",
-  "short_name": "StudyAI",
+  "name": "Etudiantia",
+  "short_name": "Etudiantia",
   "description": "Scanne tes cours, révise avec des quiz générés par l'IA.",
   "lang": "fr",
   "start_url": "/",

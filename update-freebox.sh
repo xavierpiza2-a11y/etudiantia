@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ══════════════════════════════════════════════════════════════════════════════
-#  update-freebox.sh — mise à jour automatique de StudyAI (etudiantia) sur la VM
+#  update-freebox.sh — mise à jour automatique de Etudiantia sur la VM
 #
 #  Ce que fait le script :
 #    1. vérifie s'il existe une nouvelle version sur GitHub (sinon ne fait rien)

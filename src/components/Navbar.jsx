@@ -54,7 +54,7 @@ export default function Navbar({
       <nav className="navbar">
         <div className="navbar-brand" onClick={() => onNavigate("home")} role="button" tabIndex={0}>
           <Img name="logo" fallback="🎓" size={38} className="navbar-logo" />
-          <span className="navbar-title">StudyAI</span>
+          <span className="navbar-title">Etudiantia</span>
         </div>
 
         {/* Liens : visibles seulement sur grand écran (sur mobile : barre d'onglets) */}

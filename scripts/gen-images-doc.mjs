@@ -6,7 +6,7 @@ import { IMAGE_ASSETS, IMAGE_STYLE, MASCOT_DESCRIPTION, TIER_LABELS, buildFullPr
 const lines = [];
 const L = (s = "") => lines.push(s);
 
-L("# 🎨 Guide des images IA — StudyAI");
+L("# 🎨 Guide des images IA — Etudiantia");
 L();
 L("Ce guide t'explique **quelles images générer**, avec **les prompts prêts à coller**, les tailles et les noms.");
 L("Il est généré automatiquement à partir de `shared/assets.js` (les mêmes prompts sont dans l'application).");

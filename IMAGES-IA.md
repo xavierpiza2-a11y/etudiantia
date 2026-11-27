@@ -1,4 +1,4 @@
-# 🎨 Guide des images IA — StudyAI
+# 🎨 Guide des images IA — Etudiantia
 
 Ce guide t'explique **quelles images générer**, avec **les prompts prêts à coller**, les tailles et les noms.
 Il est généré automatiquement à partir de `shared/assets.js` (les mêmes prompts sont dans l'application).

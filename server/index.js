@@ -109,7 +109,7 @@ if (fs.existsSync(distDir)) {
 }
 
 const server = app.listen(config.port, () => {
-  console.log(`\n🎓 StudyAI (etudiantia) v${pkg.version} démarré sur le port ${config.port}`);
+  console.log(`\n🎓 Etudiantia v${pkg.version} démarré sur le port ${config.port}`);
   console.log(`   Données : ${config.dataDir}`);
   console.log(`   Modèle IA : ${config.model}${config.modelQuiz !== config.model ? ` (quiz : ${config.modelQuiz})` : ""}`);
   console.log(`   Limite IA/jour/profil : ${config.dailyAiLimit || "illimitée"}\n`);
