@@ -29,3 +29,9 @@ dist/
 # OS
 .DS_Store
 Thumbs.db
+
+# Livrables de mise à jour (patchs, scripts de déploiement, marqueurs de retour arrière) : hors Git
+*.patch
+deployer-*.sh
+nettoyer-*.sh
+.*-retour-arriere

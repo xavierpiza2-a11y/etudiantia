@@ -156,6 +156,8 @@ export async function deleteProfile(id) {
   }
   await removePath(paths.resultsFile(id));
   await removePath(paths.reviewFile(id));
+  await removePath(paths.challengeFile(id));
+  await removePath(paths.flashFile(id));
   return true;
 }
 

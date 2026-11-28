@@ -660,3 +660,44 @@ input, select, textarea { font-family: var(--font-body); }
 .tab { position: relative; }
 .tab-badge { position: absolute; top: 2px; right: calc(50% - 26px); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
   background: #ef4444; color: #fff; border: 2px solid #fff; font-size: .72rem; font-weight: 800; display: grid; place-items: center; }
+
+/* ── Défi du jour ── */
+.challenge-banner { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+  margin: 0 0 12px; padding: 12px 14px; background: var(--purple); color: #fff; border: 3px solid var(--ink);
+  border-radius: 18px; box-shadow: 0 4px 0 var(--ink); font-family: var(--font-display); }
+.challenge-banner b { display: block; font-size: 1.05rem; }
+.challenge-banner small { display: block; font-family: inherit; font-weight: 700; opacity: .9; }
+.challenge-banner:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+.challenge-banner.done { background: var(--green-bg); color: var(--ink); cursor: default; box-shadow: 0 2px 0 var(--ink); }
+.flash-entry { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin: 0 0 14px;
+  background: #fff; color: var(--ink); border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 3px 0 var(--ink);
+  font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+.flash-entry small { font-family: inherit; font-weight: 700; color: var(--text-muted); }
+
+/* ── Flashcards ── */
+.fc-wrap { max-width: 520px; margin: 0 auto; padding: 8px 12px 24px; }
+.fc-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.fc-close { width: 44px; height: 44px; border-radius: 12px; border: 3px solid var(--ink); background: #fff; font-size: 1.1rem; font-weight: 800; cursor: pointer; }
+.fc-progress { flex: 1; height: 14px; border: 3px solid var(--ink); border-radius: 999px; background: #fff; overflow: hidden; }
+.fc-progress i { display: block; height: 100%; background: var(--gold); transition: width .25s; }
+.fc-count { font-family: var(--font-display); font-weight: 700; min-width: 44px; text-align: right; }
+.fc-card { position: relative; display: block; width: 100%; min-height: 330px; padding: 0; border: 0; background: none; cursor: pointer;
+  perspective: 1000px; text-align: center; }
+.fc-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 20px 18px; border: 3px solid var(--ink); border-radius: 22px; box-shadow: 0 5px 0 var(--ink); backface-visibility: hidden;
+  -webkit-backface-visibility: hidden; transition: transform .45s; overflow-y: auto; }
+.fc-front { background: #fff; transform: rotateY(0deg); }
+.fc-back { background: var(--green-bg); transform: rotateY(180deg); }
+.fc-card.flipped .fc-front { transform: rotateY(-180deg); }
+.fc-card.flipped .fc-back { transform: rotateY(0deg); }
+.fc-course { font-family: var(--font-display); font-weight: 700; font-size: .85rem; color: var(--purple-d); }
+.fc-text { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; line-height: 1.35; color: var(--ink); }
+.fc-blank { background: var(--gold); border-radius: 6px; padding: 0 6px; }
+.fc-extra { margin: 0; font-weight: 700; font-size: .95rem; color: var(--text-muted); }
+.fc-hint { font-size: .8rem; font-weight: 700; color: var(--text-muted); }
+.fc-actions { display: flex; gap: 10px; margin-top: 18px; }
+.fc-btn { flex: 1; min-height: 56px; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); cursor: pointer;
+  font-family: var(--font-display); font-weight: 700; font-size: 1.05rem; color: var(--ink); background: #fff; }
+.fc-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+.fc-yes { background: #86efac; } .fc-no { background: #fecaca; } .fc-flip { background: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .fc-face { transition: none; } }

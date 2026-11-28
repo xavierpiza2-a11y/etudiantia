@@ -22,6 +22,8 @@ import { summarizeImages, generateQuiz, AiError } from "./anthropic.js";
 import { recordAiCall, recordCacheHit, assertWithinDailyLimit } from "./stats.js";
 import { recordPing } from "./usage.js";
 import { enqueueMisses, reviewSummary, buildSession, completeSession } from "./review.js";
+import { challengeSummary, buildChallengeSession, completeChallenge } from "./challenge.js";
+import { buildCards, rateCards } from "./flashcards.js";
 import { isValidLevel } from "../shared/levels.js";
 import {
   XP_REWARDS, isAnswerCorrect, QUIZ_MIN_QUESTIONS, QUIZ_MAX_QUESTIONS,
@@ -479,6 +481,51 @@ router.post("/review/complete", profileGuard, wrap(async (req, res) => {
   res.json({
     done: out.done, correct: out.correct, graduated: out.graduated,
     summary: await reviewSummary(req.profile.id),
+    activity: activity ? { gained: activity.gained, newBadges: activity.newBadges, profile: publicProfile(activity.profile) } : null,
+  });
+}));
+
+// ═══════════════════════ DÉFI DU JOUR ═══════════════════════════════════
+router.get("/challenge", profileGuard, wrap(async (req, res) => {
+  res.json(await challengeSummary(req.profile.id));
+}));
+
+router.get("/challenge/session", profileGuard, wrap(async (req, res) => {
+  res.json(await buildChallengeSession(req.profile.id));
+}));
+
+router.post("/challenge/complete", profileGuard, wrap(async (req, res) => {
+  const out = await completeChallenge(req.profile.id, req.body?.answers);
+  if (out.error) return res.status(409).json({ error: "Aucun défi en cours aujourd'hui." });
+
+  // Les erreurs du défi alimentent la révision espacée (si l'enfant l'a activée)
+  if (req.profile.reviewEnabled && out.wrongItems?.length) {
+    const byQuiz = new Map();
+    for (const w of out.wrongItems) {
+      const e = byQuiz.get(w.quizId) || { quiz: { id: w.quizId, courseId: w.courseId }, answers: [] };
+      e.answers.push({ id: w.qid, correct: false });
+      byQuiz.set(w.quizId, e);
+    }
+    for (const e of byQuiz.values()) await enqueueMisses(req.profile.id, e.quiz, e.answers);
+  }
+  const activity = out.xp > 0 ? await recordActivity(req.profile.id, { xp: out.xp }) : null;
+  res.json({
+    correct: out.correct, total: out.total, perfect: !!out.perfect, streak: out.streak, alreadyDone: !!out.alreadyDone,
+    activity: activity ? { gained: activity.gained, newBadges: activity.newBadges, profile: publicProfile(activity.profile) } : null,
+  });
+}));
+
+// ═══════════════════════════ FLASHCARDS ═════════════════════════════════
+router.get("/flashcards", profileGuard, wrap(async (req, res) => {
+  const courseId = typeof req.query.courseId === "string" && isValidId(req.query.courseId) ? req.query.courseId : null;
+  res.json(await buildCards(req.profile.id, { courseId }));
+}));
+
+router.post("/flashcards/rate", profileGuard, wrap(async (req, res) => {
+  const out = await rateCards(req.profile.id, req.body?.ratings);
+  const activity = out.xp > 0 ? await recordActivity(req.profile.id, { xp: out.xp }) : null;
+  res.json({
+    cards: out.cards, known: out.known,
     activity: activity ? { gained: activity.gained, newBadges: activity.newBadges, profile: publicProfile(activity.profile) } : null,
   });
 }));

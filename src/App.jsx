@@ -15,6 +15,8 @@ import CourseList from "./components/CourseList";
 import useUsagePing from "./hooks/useUsagePing";
 import LevelPicker from "./components/LevelPicker";
 import Review from "./components/Review";
+import Challenge from "./components/Challenge";
+import Flashcards from "./components/Flashcards";
 import { toneFor } from "./lib/tone";
 import { tierOf } from "../shared/levels.js";
 
@@ -41,7 +43,7 @@ function XPToast({ gain, badges = [], onDone }) {
 export default function App() {
   const [session, setSession] = useState(null); // null = chargement
   const [profile, setProfile] = useState(null);
-  const [page, setPage] = useState("home"); // "home" | "course" | "quiz" | "dashboard" | "courses" | "review"
+  const [page, setPage] = useState("home"); // "home" | "course" | "quiz" | "dashboard" | "courses" | "review" | "challenge" | "flashcards"
   const [activeCourse, setActiveCourse] = useState(null);
   const [activeQuiz, setActiveQuiz] = useState(null);
   const [xpToast, setXPToast] = useState(null);
@@ -51,6 +53,8 @@ export default function App() {
   const [levelOpen, setLevelOpen] = useState(false);
   const [levelFirst, setLevelFirst] = useState(false);
   const [levelBusy, setLevelBusy] = useState(false);
+  const [challenge, setChallenge] = useState(null); // { available, size, done, correct, total, streak, flashcards }
+  const [flashCourse, setFlashCourse] = useState(null); // null = toutes les cartes
   const [review, setReview] = useState(null); // { enabled, pending, dueNow, nextDue, doneToday }
 
   const resetNavigation = () => {
@@ -87,7 +91,12 @@ export default function App() {
     try { setReview(await api.get("/review")); } catch { /* sans importance */ }
   }, []);
 
+  const refreshChallenge = useCallback(async () => {
+    try { setChallenge(await api.get("/challenge")); } catch { /* sans importance */ }
+  }, []);
+
   const handleActivity = (activity) => {
+    refreshChallenge();
     if (!activity) return;
     refreshReview();
     if (activity.profile) setProfile(activity.profile);
@@ -191,6 +200,11 @@ export default function App() {
     } catch { /* on garde la fenêtre ouverte : l'enfant peut réessayer */ } finally { setLevelBusy(false); }
   };
 
+  // Défi du jour et flashcards : état à jour à chaque retour sur l'accueil
+  useEffect(() => {
+    if (profile && !profile.disabled && page === "home") refreshChallenge();
+  }, [profile?.id, page]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Révision espacée : nombre de questions à revoir aujourd'hui
   useEffect(() => {
     if (profile && !profile.disabled && profile.reviewEnabled) refreshReview();
@@ -267,17 +281,17 @@ export default function App() {
     );
   }
 
-  const scene = page === "quiz" || page === "review" ? quizScene : "home";
+  const scene = page === "quiz" || page === "review" || page === "challenge" ? quizScene : "home";
   const tier = tierOf(profile?.schoolLevel);
   const tone = toneFor(tier);
 
   return (
-    <div className="app" data-focus={page === "quiz" || page === "review"} data-tier={tier || undefined}>
+    <div className="app" data-focus={page === "quiz" || page === "review" || page === "challenge" || page === "flashcards"} data-tier={tier || undefined}>
       <SceneBackground scene={scene} />
       <Navbar
         profile={profile}
         currentPage={page}
-        focus={page === "quiz" || page === "review"}
+        focus={page === "quiz" || page === "review" || page === "challenge" || page === "flashcards"}
         onNavigate={handleNavigate}
         onSwitchProfile={handleSwitchProfile}
         onLogout={handleLogout}
@@ -306,8 +320,32 @@ export default function App() {
                 <span className="review-banner-go">Go ›</span>
               </button>
             )}
+            {challenge?.available && (
+              <button className={`challenge-banner ${challenge.done ? "done" : ""}`} disabled={challenge.done}
+                onClick={() => setPage("challenge")}>
+                <span className="review-banner-icon">{challenge.done ? "✅" : "🎯"}</span>
+                <span>
+                  <b>{challenge.done ? `Défi du jour : ${challenge.correct}/${challenge.total}` : "Défi du jour"}</b>
+                  <small>{challenge.done ? "Reviens demain pour le suivant" : `${challenge.size} questions mélangées`}{challenge.streak > 0 ? ` · 🔥 ${challenge.streak} j de suite` : ""}</small>
+                </span>
+                {!challenge.done && <span className="review-banner-go">Go ›</span>}
+              </button>
+            )}
+            {challenge?.flashcards > 0 && (
+              <button className="flash-entry" onClick={() => { setFlashCourse(null); setPage("flashcards"); }}>
+                🃏 Flashcards <small>{challenge.flashcards} cartes</small>
+              </button>
+            )}
             <Upload onComplete={handleUploadComplete} />
           </div>
+        )}
+
+        {page === "challenge" && (
+          <Challenge onActivity={handleActivity} onHome={handleHome} onScene={setQuizScene} verdict={tone.verdict} />
+        )}
+
+        {page === "flashcards" && (
+          <Flashcards courseId={flashCourse} onActivity={handleActivity} onHome={handleHome} />
         )}
 
         {page === "review" && (
@@ -326,6 +364,7 @@ export default function App() {
             onStartQuiz={handleStartQuiz}
             generating={generatingQuiz}
             error={quizError}
+            onOpenFlashcards={() => { setFlashCourse(activeCourse.id); setPage("flashcards"); }}
           />
         )}
 

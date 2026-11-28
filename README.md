@@ -23,6 +23,15 @@ Chaque enfant choisit lui-même sa classe (CP → études supérieures) dans son
 Le niveau précis est transmis à l'IA pour adapter résumés et quiz ; le palier (primaire / collège / lycée et +)
 règle le ton de l'interface. Les résumés et quiz sont mis en cache par niveau. Visible et modifiable dans `/admin`.
 
+## 🎯 Défi du jour et 🃏 Flashcards
+
+Sans appel IA (aucun coût) : tout est construit à partir des quiz et des résumés déjà enregistrés.
+**Défi du jour** : 5 questions mélangées de tous les cours, identiques toute la journée, un défi par jour
+(+25 XP, bonus parfait et série de jours). Privilégie les questions jamais vues ou ratées, évite celles de la veille,
+max 2 par cours. Les erreurs alimentent la révision espacée si elle est activée. Données : `data/challenge/`.
+**Flashcards** : une carte par question de quiz et par point clé de résumé ; l'enfant se note « je savais » / « à revoir »
+(les cartes à revoir reviennent plus souvent). Mélangées depuis l'accueil ou par cours. Données : `data/flashcards/`.
+
 ## 🔁 Révision espacée
 
 Optionnelle, activée ou désactivée par l'enfant lui-même (menu Profil, ou invitation après un quiz raté).

@@ -208,7 +208,7 @@ function QuizResults({ score, maxScore, questions, answers, xpGained: serverXP, 
 }
 
 // Composant principal Quiz
-export default function Quiz({ quizId, questions, onActivity, onHome, onScene, verdict, onSubmit, reviewMode, invite }) {
+export default function Quiz({ quizId, questions, onActivity, onHome, onScene, verdict, onSubmit, reviewMode, invite, quitMessage }) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState([]);
   const [answered, setAnswered] = useState(false);
@@ -238,7 +238,7 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene, v
   }, [showExplanation]);
 
   const handleQuit = () => {
-    if (window.confirm(reviewMode ? "Quitter la révision ? Tes réponses de cette séance seront perdues." : "Quitter le quiz ? Ta progression sur ce quiz sera perdue.")) onHome();
+    if (window.confirm(quitMessage || (reviewMode ? "Quitter la révision ? Tes réponses de cette séance seront perdues." : "Quitter le quiz ? Ta progression sur ce quiz sera perdue."))) onHome();
   };
 
   const handleAnswer = async (isCorrect, value) => {

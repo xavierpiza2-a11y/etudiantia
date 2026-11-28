@@ -76,7 +76,7 @@ function QuizGeneratingProgress({ total }) {
 
 export default function Summary({
   summary, imageUrls = [], fromCache, hasQuiz,
-  onOpenQuiz, onStartQuiz, generating, error,
+  onOpenQuiz, onStartQuiz, generating, error, onOpenFlashcards,
 }) {
   const [showConfig, setShowConfig] = useState(false);
   const [qcm, setQcm] = useState(4);
@@ -159,6 +159,9 @@ export default function Summary({
         <QuizGeneratingProgress total={total} />
       ) : !showConfig ? (
         <>
+          {onOpenFlashcards && (
+            <button className="btn-new-quiz" onClick={onOpenFlashcards}>🃏 Flashcards de ce cours</button>
+          )}
           {hasQuiz && (
             <button className="btn-new-quiz" onClick={() => setShowConfig(true)}>
               🔄 Générer un autre quiz (nouvel appel IA)

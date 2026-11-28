@@ -8,6 +8,10 @@ export const XP_REWARDS = {
   PERFECT_SCORE: 100,
   DAILY_STREAK: 30,
   REVIEW_SESSION: 20, // une fois par jour, pour la révision espacée
+  CHALLENGE_COMPLETE: 25, // défi du jour (une fois par jour)
+  CHALLENGE_PERFECT: 15, // bonus si 100 %
+  CHALLENGE_STREAK: 5, // par jour de série (5 jours max comptés)
+  FLASHCARD_SESSION: 10, // première séance de flashcards du jour (5 cartes minimum)
 };
 
 export const LEVELS = [

@@ -17,6 +17,8 @@ import { listAllCourses, publicCourse } from "./courses.js";
 import { getStats } from "./stats.js";
 import { getUsage } from "./usage.js";
 import { loadReview } from "./review.js";
+import { loadChallenge, computeStreak } from "./challenge.js";
+import { loadFlash } from "./flashcards.js";
 
 const pkg = JSON.parse(await fs.readFile(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -245,7 +247,13 @@ adminRouter.get("/dashboard", wrap(async (_req, res) => {
 
   // Détail par profil
   const reviews = new Map();
-  for (const p of profiles) reviews.set(p.id, await loadReview(p.id));
+  const challenges = new Map();
+  const flashes = new Map();
+  for (const p of profiles) {
+    reviews.set(p.id, await loadReview(p.id));
+    challenges.set(p.id, await loadChallenge(p.id));
+    flashes.set(p.id, await loadFlash(p.id));
+  }
   const rows = profiles.map((p) => {
     const sum = (days, f) => days.reduce((a, d) => a + (f(usage.daily[d]?.[p.id]) || 0), 0);
     const mine = results.filter((r) => r.profileId === p.id);
@@ -267,6 +275,23 @@ adminRouter.get("/dashboard", wrap(async (_req, res) => {
       avgScore30d: avg(mine30.map((r) => r.percentage)),
       courseCount: courses.filter((c) => c.profileId === p.id).length,
       aiToday: stats.daily[todayKey]?.[p.id] || 0,
+      challenge: (() => {
+        const c = challenges.get(p.id);
+        const done = days30.map((d) => c.days[d]).filter((x) => x?.completedAt);
+        const tot = done.reduce((a, x) => a + (x.total || 0), 0);
+        const ok = done.reduce((a, x) => a + (x.correct || 0), 0);
+        return {
+          doneToday: !!c.days[todayKey]?.completedAt, streak: computeStreak(c.days), done30d: done.length,
+          successRate30d: tot ? Math.round((ok / tot) * 100) : null,
+        };
+      })(),
+      flash: (() => {
+        const f = flashes.get(p.id);
+        const recent = f.sessions.filter((x) => days30.includes(x.date));
+        const cards = recent.reduce((a, x) => a + x.cards, 0);
+        const known = recent.reduce((a, x) => a + x.known, 0);
+        return { sessions30d: recent.length, cards30d: cards, knownRate30d: cards ? Math.round((known / cards) * 100) : null };
+      })(),
       review: (() => {
         const r = reviews.get(p.id);
         const items = Object.values(r.items);
