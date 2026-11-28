@@ -2,6 +2,7 @@
 // Profils (façon « Netflix ») + XP, niveaux, badges et séries.
 // Tout est stocké dans /data/profiles.json.
 
+import { isValidLevel } from "../shared/levels.js";
 import { config } from "./config.js";
 import { paths, updateJSON, readJSON, newId, removePath, listDir } from "./store.js";
 import { XP_REWARDS, getLevelFromXP } from "../shared/gamification.js";
@@ -44,6 +45,9 @@ export const publicProfile = (p) => ({
   badges: p.badges || [],
   streak: p.streak || 0,
   totalQuizzes: p.totalQuizzes || 0,
+  schoolLevel: p.schoolLevel || null,
+  reviewEnabled: !!p.reviewEnabled,
+  reviewDismissed: !!p.reviewDismissed,
 });
 
 export async function listProfiles() {
@@ -107,6 +111,24 @@ export async function updateProfile(id, patch) {
       p.name = clean;
     }
     if (patch.disabled !== undefined) p.disabled = !!patch.disabled;
+    if (patch.schoolLevel !== undefined) {
+      // null = niveau non choisi ; sinon identifiant de la liste partagée
+      if (patch.schoolLevel === null) delete p.schoolLevel;
+      else if (isValidLevel(patch.schoolLevel)) p.schoolLevel = patch.schoolLevel;
+      else throw Object.assign(new Error("Niveau scolaire invalide."), { status: 400 });
+    }
+    for (const key of ["reviewEnabled", "reviewDismissed"]) {
+      if (patch[key] !== undefined) {
+        if (typeof patch[key] !== "boolean") throw Object.assign(new Error("Valeur invalide."), { status: 400 });
+        p[key] = patch[key];
+      }
+    }
+    if (patch.aiLimit !== undefined) {
+      // null = limite générale ; entier 0..500 = limite propre (0 = IA suspendue)
+      if (patch.aiLimit === null) delete p.aiLimit;
+      else if (Number.isInteger(patch.aiLimit) && patch.aiLimit >= 0 && patch.aiLimit <= 500) p.aiLimit = patch.aiLimit;
+      else throw Object.assign(new Error("Limite IA invalide (0 à 500)."), { status: 400 });
+    }
     updated = p;
     const next = [...list];
     next[idx] = p;
@@ -133,6 +155,7 @@ export async function deleteProfile(id) {
     }
   }
   await removePath(paths.resultsFile(id));
+  await removePath(paths.reviewFile(id));
   return true;
 }
 

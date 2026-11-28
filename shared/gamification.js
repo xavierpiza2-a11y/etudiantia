@@ -7,6 +7,7 @@ export const XP_REWARDS = {
   QUIZ_COMPLETE: 50,
   PERFECT_SCORE: 100,
   DAILY_STREAK: 30,
+  REVIEW_SESSION: 20, // une fois par jour, pour la révision espacée
 };
 
 export const LEVELS = [

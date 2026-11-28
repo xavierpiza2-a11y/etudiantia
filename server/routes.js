@@ -5,14 +5,14 @@ import express from "express";
 import fs from "node:fs/promises";
 import { config } from "./config.js";
 import {
-  loadSession, requireAuth, issueSession, clearSession, isAdminSession,
+  loadSession, requireAuth, issueSession, clearSession,
   safeEqual, checkRateLimit, registerFailure, registerSuccess, logEvent,
 } from "./auth.js";
 import {
   paths, newId, sha256, isValidId, readJSON, writeJSON, writeBuffer, exists, streamFile,
 } from "./store.js";
 import {
-  listProfiles, getProfile, createProfile, publicProfile, recordActivity, addResult, listResults,
+  listProfiles, getProfile, createProfile, updateProfile, publicProfile, recordActivity, addResult, listResults,
 } from "./profiles.js";
 import {
   getOwnedCourse, saveCourse, patchCourse, listCoursesFor, publicCourse,
@@ -20,6 +20,9 @@ import {
 } from "./courses.js";
 import { summarizeImages, generateQuiz, AiError } from "./anthropic.js";
 import { recordAiCall, recordCacheHit, assertWithinDailyLimit } from "./stats.js";
+import { recordPing } from "./usage.js";
+import { enqueueMisses, reviewSummary, buildSession, completeSession } from "./review.js";
+import { isValidLevel } from "../shared/levels.js";
 import {
   XP_REWARDS, isAnswerCorrect, QUIZ_MIN_QUESTIONS, QUIZ_MAX_QUESTIONS,
 } from "../shared/gamification.js";
@@ -52,13 +55,10 @@ router.get("/session", wrap(async (req, res) => {
     return res.json({ authenticated: false });
   }
   const profile = req.session.profileId ? await getProfile(req.session.profileId) : null;
-  const isAdmin = isAdminSession(req.session);
   res.json({
     authenticated: true,
     profile: profile ? publicProfile(profile) : null,
-    isAdmin,
-    adminEnabled: !!config.adminPin,
-    canCreateProfiles: config.allowProfileCreation || isAdmin,
+    canCreateProfiles: config.allowProfileCreation,
   });
 }));
 
@@ -118,7 +118,7 @@ router.get("/profiles", requireAuth, wrap(async (_req, res) => {
 }));
 
 router.post("/profiles", requireAuth, wrap(async (req, res) => {
-  if (!config.allowProfileCreation && !isAdminSession(req.session)) {
+  if (!config.allowProfileCreation) {
     return res.status(403).json({ error: "creation_disabled" });
   }
   const profile = await createProfile({ name: req.body?.name, avatar: req.body?.avatar });
@@ -129,6 +129,31 @@ router.post("/profiles", requireAuth, wrap(async (req, res) => {
 router.get("/me", profileGuard, (req, res) => {
   res.json({ profile: publicProfile(req.profile) });
 });
+
+// L'enfant règle lui-même son profil : niveau scolaire, révision espacée (activer/désactiver)
+router.patch("/me", profileGuard, wrap(async (req, res) => {
+  const body = req.body || {};
+  const patch = {};
+  if (body.schoolLevel !== undefined) {
+    if (body.schoolLevel !== null && !isValidLevel(body.schoolLevel)) return res.status(400).json({ error: "Niveau scolaire invalide." });
+    patch.schoolLevel = body.schoolLevel;
+  }
+  for (const key of ["reviewEnabled", "reviewDismissed"]) {
+    if (body[key] !== undefined) {
+      if (typeof body[key] !== "boolean") return res.status(400).json({ error: "Valeur invalide." });
+      patch[key] = body[key];
+    }
+  }
+  if (!Object.keys(patch).length) return res.status(400).json({ error: "Rien à modifier." });
+  const updated = await updateProfile(req.profile.id, patch);
+  if (patch.schoolLevel !== undefined) await logEvent(req, "level_set", { profile: req.profile.name, level: patch.schoolLevel || "aucun" });
+  if (patch.reviewEnabled !== undefined) await logEvent(req, "review_toggle", { profile: req.profile.name, level: patch.reviewEnabled ? "activée" : "désactivée" });
+  res.json({ profile: publicProfile(updated) });
+}));
+
+// Clé de cache du résumé : sans niveau = clé d'origine (anciens caches toujours valides),
+// avec niveau = un résumé par niveau (jamais mélangé entre un CM1 et un lycéen).
+const summaryKey = (hash, levelId) => (levelId ? sha256(`${hash}|lv:${levelId}`) : hash);
 
 // ═══════════════════════════════ COURS ═════════════════════════════════
 
@@ -210,7 +235,7 @@ router.post("/courses", profileGuard, bigJson, wrap(async (req, res) => {
     xpAwarded: false,
   };
 
-  const cached = await readJSON(paths.cacheSummary(hash), null);
+  const cached = await readJSON(paths.cacheSummary(summaryKey(hash, req.profile.schoolLevel)), null);
   let activity = null;
   if (cached?.summary) {
     course.summary = cached.summary;
@@ -256,7 +281,7 @@ router.post("/courses/:id/summarize", profileGuard, wrap(async (req, res) => {
 
   try {
     // Un autre profil a peut-être analysé le même cours entre-temps
-    const cached = await readJSON(paths.cacheSummary(course.hash), null);
+    const cached = await readJSON(paths.cacheSummary(summaryKey(course.hash, req.profile.schoolLevel)), null);
     if (cached?.summary) {
       course.summary = cached.summary;
       course.fromCache = true;
@@ -265,9 +290,9 @@ router.post("/courses/:id/summarize", profileGuard, wrap(async (req, res) => {
       await assertWithinDailyLimit(req.profile.id);
       const buffers = [];
       for (let i = 0; i < course.pageCount; i++) buffers.push(await fs.readFile(paths.courseImage(course.id, i)));
-      const { summary, usage } = await summarizeImages(buffers);
+      const { summary, usage } = await summarizeImages(buffers, req.profile.schoolLevel || null);
       await recordAiCall("summarize", req.profile.id, usage);
-      await writeJSON(paths.cacheSummary(course.hash), { summary, createdAt: new Date().toISOString() });
+      await writeJSON(paths.cacheSummary(summaryKey(course.hash, req.profile.schoolLevel)), { summary, createdAt: new Date().toISOString() });
       course.summary = summary;
     }
 
@@ -318,7 +343,8 @@ router.post("/courses/:id/quiz", profileGuard, wrap(async (req, res) => {
   try {
     // Même synthèse + même répartition => on réutilise le quiz déjà généré (0 appel IA)
     const cacheHash = sha256(
-      JSON.stringify(course.summary) + `|${quizConfig.qcm}-${quizConfig.vrai_faux}-${quizConfig.texte_a_trous}|fmt2`
+      JSON.stringify(course.summary) + `|${quizConfig.qcm}-${quizConfig.vrai_faux}-${quizConfig.texte_a_trous}|fmt2` +
+        (req.profile.schoolLevel ? `|lv:${req.profile.schoolLevel}` : "")
     );
     let questions = null;
     let fromCache = false;
@@ -334,7 +360,7 @@ router.post("/courses/:id/quiz", profileGuard, wrap(async (req, res) => {
 
     if (!questions) {
       await assertWithinDailyLimit(req.profile.id);
-      const out = await generateQuiz(course.summary, quizConfig);
+      const out = await generateQuiz(course.summary, quizConfig, req.profile.schoolLevel || null);
       await recordAiCall("quiz", req.profile.id, out.usage);
       questions = out.questions;
       await writeJSON(paths.cacheQuiz(cacheHash), { questions, createdAt: new Date().toISOString() });
@@ -403,6 +429,7 @@ router.post("/quizzes/:id/results", profileGuard, wrap(async (req, res) => {
   };
   await addResult(req.profile.id, result);
   const out = await recordActivity(req.profile.id, { xp, quizCompleted: true, perfect });
+  if (req.profile.reviewEnabled) await enqueueMisses(req.profile.id, quiz, answers); // révision espacée
 
   res.status(201).json({
     result,
@@ -416,6 +443,52 @@ router.get("/results", profileGuard, wrap(async (req, res) => {
   const limit = Math.max(1, Math.min(100, Number.parseInt(req.query.limit, 10) || 10));
   const all = await listResults(req.profile.id);
   res.json({ results: all.slice(-limit).reverse() });
+}));
+
+// ═══════════════════════ RÉVISION ESPACÉE ═══════════════════════════════
+router.get("/review", profileGuard, wrap(async (req, res) => {
+  const sum = await reviewSummary(req.profile.id);
+  res.json({ enabled: !!req.profile.reviewEnabled, ...sum });
+}));
+
+// Activation depuis l'écran de résultats : les erreurs du quiz qui vient d'être terminé comptent aussi
+router.post("/review/enable-from-quiz", profileGuard, wrap(async (req, res) => {
+  const updated = await updateProfile(req.profile.id, { reviewEnabled: true });
+  await logEvent(req, "review_toggle", { profile: req.profile.name, level: "activée" });
+  const quiz = await getQuiz(String(req.body?.quizId || ""));
+  if (quiz && quiz.profileId === req.profile.id) {
+    const last = (await listResults(req.profile.id)).filter((r) => r.quizId === quiz.id).pop();
+    const recent = last && Date.now() - new Date(last.completedAt).getTime() < 15 * 60 * 1000;
+    if (recent) await enqueueMisses(req.profile.id, quiz, last.answers);
+  }
+  res.json({ profile: publicProfile(updated), summary: await reviewSummary(req.profile.id) });
+}));
+
+router.get("/review/session", profileGuard, wrap(async (req, res) => {
+  if (!req.profile.reviewEnabled) return res.json({ enabled: false, questions: [], totalDue: 0 });
+  const { questions, totalDue } = await buildSession(req.profile.id);
+  res.json({ enabled: true, questions, totalDue });
+}));
+
+router.post("/review/complete", profileGuard, wrap(async (req, res) => {
+  if (!req.profile.reviewEnabled) return res.status(409).json({ error: "La révision espacée est désactivée." });
+  const out = await completeSession(req.profile.id, req.body?.answers);
+  const activity = out.xp > 0 || out.done > 0
+    ? await recordActivity(req.profile.id, { xp: out.xp })
+    : null;
+  res.json({
+    done: out.done, correct: out.correct, graduated: out.graduated,
+    summary: await reviewSummary(req.profile.id),
+    activity: activity ? { gained: activity.gained, newBadges: activity.newBadges, profile: publicProfile(activity.profile) } : null,
+  });
+}));
+
+// ═══════════════════════════ TEMPS PASSÉ ═══════════════════════════════
+// Signal envoyé toutes les ~30 s par l'app tant que l'écran est visible.
+router.post("/activity/ping", profileGuard, wrap(async (req, res) => {
+  const { sid, view, sec } = req.body || {};
+  const out = await recordPing(req.profile.id, { sid, view, sec });
+  res.json({ ok: true, credited: out.credited });
 }));
 
 // ═════════════════════ Gestion d'erreurs de l'API ══════════════════════

@@ -34,7 +34,10 @@ export const config = {
   modelQuiz: str("ANTHROPIC_MODEL_QUIZ") || str("ANTHROPIC_MODEL") || "claude-sonnet-5-5",
 
   sessionDays: int("SESSION_DAYS", 30),
-  adminSessionMinutes: int("ADMIN_SESSION_MINUTES", 30),
+  adminSessionMinutes: int("ADMIN_SESSION_MINUTES", 60),
+  // Estimation du coût IA (dollars par million de tokens) — réglable dans le .env
+  aiPriceInput: Number(process.env.AI_PRICE_INPUT_PER_MTOK) || 3,
+  aiPriceOutput: Number(process.env.AI_PRICE_OUTPUT_PER_MTOK) || 15,
   cookieSecure: bool("COOKIE_SECURE", false),
   trustProxy: bool("TRUST_PROXY", false),
 

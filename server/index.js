@@ -95,6 +95,17 @@ if (fs.existsSync(distDir)) {
     "/assets",
     express.static(path.join(distDir, "assets"), { maxAge: "1y", immutable: true })
   );
+  // Module admin (/admin) : page à part, installable (manifest + service worker dédiés)
+  app.get(["/admin", "/admin/*"], (req, res, next) => {
+    if (path.extname(req.path)) return next(); // /admin/manifest.webmanifest, /admin/sw.js, icônes…
+    res.setHeader("Cache-Control", "no-cache");
+    res.sendFile(path.join(distDir, "admin.html"));
+  });
+  app.use("/admin", (req, res, next) => {
+    // Le service worker doit toujours être revérifié ; il ne couvre que /admin/
+    if (req.path === "/sw.js") res.setHeader("Cache-Control", "no-cache");
+    next();
+  });
   app.use(express.static(distDir, { maxAge: 0, index: false }));
   app.get("*", (req, res) => {
     // Un fichier manquant (ex. /img/xxx.png) doit répondre 404, pas la page d'accueil

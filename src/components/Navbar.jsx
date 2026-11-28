@@ -1,6 +1,7 @@
 // src/components/Navbar.jsx
 // Mobile : en-tête compact + barre d'onglets en bas (zone du pouce) + feuille « Profil ».
 // Ordinateur : en-tête avec liens ; l'avatar ouvre la même feuille.
+import { getLevel } from "../../shared/levels.js";
 import { useState } from "react";
 import { getLevelFromXP } from "../hooks/useXP";
 import { Img } from "../lib/images";
@@ -11,7 +12,7 @@ const TABS = [
   { id: "dashboard", label: "Progrès", icon: "🏆", img: "nav_progress" },
 ];
 
-function ProfileSheet({ profile, levelInfo, adminEnabled, onClose, onNavigate, onSwitchProfile, onLogout }) {
+function ProfileSheet({ profile, levelInfo, onClose, onSwitchProfile, onLogout, onChangeLevel, onToggleReview }) {
   const run = (fn) => () => {
     onClose();
     fn();
@@ -30,11 +31,12 @@ function ProfileSheet({ profile, levelInfo, adminEnabled, onClose, onNavigate, o
           </div>
         </div>
         <button className="sheet-btn" onClick={run(onSwitchProfile)}>🔄 Changer de profil</button>
-        {adminEnabled && (
-          <button className="sheet-btn sheet-btn-admin" onClick={run(() => onNavigate("admin"))}>
-            🛠️ Administration
-          </button>
-        )}
+        <button className="sheet-btn" onClick={run(onChangeLevel)}>
+          🎓 Mon niveau : {getLevel(profile.schoolLevel)?.label || "à choisir"}
+        </button>
+        <button className="sheet-btn" role="switch" aria-checked={!!profile.reviewEnabled} onClick={run(onToggleReview)}>
+          🔁 Révision espacée : {profile.reviewEnabled ? "activée ✅" : "désactivée"}
+        </button>
         <button className="sheet-btn sheet-btn-lock" onClick={run(onLogout)}>🔒 Verrouiller l'application</button>
         <button className="sheet-close" onClick={onClose}>Fermer</button>
       </div>
@@ -43,11 +45,11 @@ function ProfileSheet({ profile, levelInfo, adminEnabled, onClose, onNavigate, o
 }
 
 export default function Navbar({
-  profile, adminEnabled, currentPage, focus, onNavigate, onSwitchProfile, onLogout,
+  profile, currentPage, focus, onNavigate, onSwitchProfile, onLogout, onChangeLevel, onToggleReview, reviewDue = 0,
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const levelInfo = profile ? getLevelFromXP(profile.xp || 0) : null;
-  const profileActive = currentPage === "admin" || sheetOpen;
+  const profileActive = sheetOpen;
 
   return (
     <>
@@ -107,6 +109,7 @@ export default function Navbar({
             >
               <Img name={t.img} fallback={t.icon} size={30} className="tab-icon" />
               <span className="tab-label">{t.label}</span>
+              {t.id === "home" && reviewDue > 0 && <span className="tab-badge" aria-label={`${reviewDue} à revoir`}>{reviewDue}</span>}
             </button>
           ))}
           <button
@@ -124,11 +127,11 @@ export default function Navbar({
         <ProfileSheet
           profile={profile}
           levelInfo={levelInfo}
-          adminEnabled={adminEnabled}
           onClose={() => setSheetOpen(false)}
-          onNavigate={onNavigate}
           onSwitchProfile={onSwitchProfile}
           onLogout={onLogout}
+          onChangeLevel={onChangeLevel}
+          onToggleReview={onToggleReview}
         />
       )}
     </>

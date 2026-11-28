@@ -46,7 +46,7 @@ function sign(payload) {
   return `${body}.${mac}`;
 }
 
-function verify(token) {
+function verify(token, expectedK = keyFingerprint()) {
   if (typeof token !== "string") return null;
   const [body, mac] = token.split(".");
   if (!body || !mac) return null;
@@ -56,7 +56,7 @@ function verify(token) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const payload = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-    if (payload.k !== keyFingerprint()) return null;
+    if (payload.k !== expectedK) return null;
     if (!payload.exp || payload.exp < Date.now()) return null;
     return payload;
   } catch {
@@ -112,13 +112,41 @@ export function requireAuth(req, res, next) {
   next();
 }
 
-export function isAdminSession(session) {
-  return !!session && session.adminUntil > Date.now();
+// ── Session administrateur (module /admin) ───────────────────────────────
+// Cookie distinct de celui des profils : se connecter à l'app enfants ne donne
+// JAMAIS accès à l'admin, et inversement. Invalidé si ADMIN_PIN change.
+export const ADMIN_COOKIE = "etudiantia_admin";
+const pinFingerprint = () => sha(`pin:${config.adminPin}`).toString("hex").slice(0, 12);
+
+export function issueAdminSession(res) {
+  const maxAge = config.adminSessionMinutes * 60;
+  const token = sign({ k: pinFingerprint(), adm: 1, exp: Date.now() + maxAge * 1000 });
+  const attrs = [
+    `${ADMIN_COOKIE}=${encodeURIComponent(token)}`,
+    "Path=/",
+    "HttpOnly",
+    "SameSite=Strict",
+    `Max-Age=${maxAge}`,
+  ];
+  if (config.cookieSecure) attrs.push("Secure");
+  res.setHeader("Set-Cookie", attrs.join("; "));
+}
+
+export function clearAdminSession(res) {
+  const attrs = [`${ADMIN_COOKIE}=`, "Path=/", "HttpOnly", "SameSite=Strict", "Max-Age=0"];
+  if (config.cookieSecure) attrs.push("Secure");
+  res.setHeader("Set-Cookie", attrs.join("; "));
+}
+
+export function isAdminRequest(req) {
+  if (!config.adminPin) return false;
+  const token = parseCookies(req.headers.cookie)[ADMIN_COOKIE];
+  const payload = verify(token, pinFingerprint());
+  return !!payload && payload.adm === 1;
 }
 
 export function requireAdmin(req, res, next) {
-  if (!req.session) return res.status(401).json({ error: "auth_required" });
-  if (!isAdminSession(req.session)) return res.status(403).json({ error: "admin_required" });
+  if (!isAdminRequest(req)) return res.status(401).json({ error: "admin_required" });
   next();
 }
 

@@ -631,3 +631,32 @@ input, select, textarea { font-family: var(--font-body); }
   background: rgba(0,0,0,0.75); color: #fff; font-size: 0.88rem; font-weight: 600; line-height: 1.4; text-align: center;
 }
 .camera-frame-full { bottom: calc(env(safe-area-inset-bottom, 0px) + 205px); }
+
+/* ── Choix du niveau scolaire ── */
+.level-sheet { max-height: 88dvh; overflow-y: auto; }
+.level-title { font-family: var(--font-display); font-size: 1.25rem; margin: 4px 0 2px; color: var(--ink); }
+.level-help { margin: 0 0 6px; color: var(--text-muted); font-weight: 700; font-size: .9rem; }
+.level-group { font-family: var(--font-display); font-weight: 700; margin: 12px 0 6px; color: var(--purple-d); }
+.level-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.level-btn { min-height: 52px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink);
+  font-family: var(--font-display); font-weight: 700; font-size: 1rem; box-shadow: 0 3px 0 var(--ink); cursor: pointer; padding: 0 6px; }
+.level-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.level-btn[aria-pressed="true"] { background: var(--gold); }
+.level-btn:disabled { opacity: .6; }
+
+/* ── Révision espacée ── */
+.review-banner { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer;
+  margin: 0 0 14px; padding: 12px 14px; background: var(--gold); color: var(--ink); border: 3px solid var(--ink);
+  border-radius: 18px; box-shadow: 0 4px 0 var(--ink); font-family: var(--font-display); }
+.review-banner:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
+.review-banner-icon { font-size: 1.8rem; }
+.review-banner b { display: block; font-size: 1.05rem; }
+.review-banner small { display: block; font-family: inherit; font-weight: 700; opacity: .75; }
+.review-banner-go { white-space: nowrap; margin-left: auto; font-weight: 700; font-size: 1.1rem; }
+.review-invite { margin: 14px 0; padding: 12px 14px; background: #fff; border: 3px solid var(--ink); border-radius: 16px; text-align: left; }
+.review-invite p { margin: 0 0 10px; font-weight: 700; color: var(--ink); }
+.review-invite-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.review-empty { color: var(--text-muted); font-weight: 700; margin: 0 0 12px; }
+.tab { position: relative; }
+.tab-badge { position: absolute; top: 2px; right: calc(50% - 26px); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
+  background: #ef4444; color: #fff; border: 2px solid #fff; font-size: .72rem; font-weight: 800; display: grid; place-items: center; }

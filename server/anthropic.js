@@ -2,6 +2,7 @@
 // Appels à l'API Anthropic (anciennement fait par le Worker Cloudflare).
 // La clé API ne quitte jamais le serveur : elle vient du .env.
 
+import { levelPromptHint } from "../shared/levels.js";
 import { config } from "./config.js";
 
 // ANTHROPIC_API_URL : surcharge réservée aux tests (serveur factice) — ne pas définir en production
@@ -16,9 +17,9 @@ export class AiError extends Error {
   }
 }
 
-export function buildSummarizePrompt() {
-  return `Tu es un assistant pédagogique expert. Analyse ces images de cours (il peut y en avoir plusieurs pages) et produis une synthèse consolidée en JSON strict (sans markdown, sans backticks).
-Format attendu :
+export function buildSummarizePrompt(levelId = null) {
+  const hint = levelPromptHint(levelId, "summary");
+  return `Tu es un assistant pédagogique expert. Analyse ces images de cours (il peut y en avoir plusieurs pages) et produis une synthèse consolidée en JSON strict (sans markdown, sans backticks).${hint ? `\n\n${hint}` : ""}\nFormat attendu :
 {
   "title": "Titre du cours détecté",
   "subject": "Matière (Maths, Histoire, etc.)",
@@ -29,15 +30,16 @@ Format attendu :
 }`;
 }
 
-export function buildQuizPrompt(config) {
+export function buildQuizPrompt(config, levelId = null) {
   const { total, qcm, vrai_faux, texte_a_trous } = config;
+  const hint = levelPromptHint(levelId, "quiz");
 
   const typeInstructions = [];
   if (qcm > 0) typeInstructions.push(`${qcm} questions de type "qcm" (4 choix possibles, une seule bonne réponse)`);
   if (vrai_faux > 0) typeInstructions.push(`${vrai_faux} questions de type "vrai_faux"`);
   if (texte_a_trous > 0) typeInstructions.push(`${texte_a_trous} questions de type "texte_a_trous" (utilise ____ pour le trou)`);
 
-  return `Tu es un créateur de quiz pédagogique. À partir de la synthèse fournie, génère exactement ${total} questions en JSON strict (sans markdown, sans backticks).
+  return `Tu es un créateur de quiz pédagogique. À partir de la synthèse fournie, génère exactement ${total} questions en JSON strict (sans markdown, sans backticks).${hint ? `\n\n${hint}` : ""}
 
 Répartition obligatoire :
 ${typeInstructions.join("\n")}
@@ -195,12 +197,12 @@ async function callAnthropic({ model, messages, maxTokens = 4000 }) {
 }
 
 // ── Analyse d'un cours à partir des images (buffers JPEG) ────────────────
-export async function summarizeImages(buffers) {
+export async function summarizeImages(buffers, levelId = null) {
   const content = buffers.map((buf) => ({
     type: "image",
     source: { type: "base64", media_type: "image/jpeg", data: buf.toString("base64") },
   }));
-  content.push({ type: "text", text: buildSummarizePrompt() });
+  content.push({ type: "text", text: buildSummarizePrompt(levelId) });
 
   const { text, usage } = await callAnthropic({
     model: config.model,
@@ -233,13 +235,13 @@ function sanitizeSummary(s) {
 }
 
 // ── Génération d'un quiz à partir de la synthèse ─────────────────────────
-export async function generateQuiz(summary, quizConfig) {
+export async function generateQuiz(summary, quizConfig, levelId = null) {
   const { text, usage } = await callAnthropic({
     model: config.modelQuiz,
     messages: [
       {
         role: "user",
-        content: `Voici la synthèse du cours :\n${JSON.stringify(summary)}\n\n${buildQuizPrompt(quizConfig)}`,
+        content: `Voici la synthèse du cours :\n${JSON.stringify(summary)}\n\n${buildQuizPrompt(quizConfig, levelId)}`,
       },
     ],
     maxTokens: 8000,

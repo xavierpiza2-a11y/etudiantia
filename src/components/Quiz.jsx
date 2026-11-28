@@ -145,17 +145,19 @@ const TYPE_META = {
 };
 
 // Composant résultat final
-function QuizResults({ score, maxScore, questions, answers, xpGained: serverXP, saveError, onRetry, onHome }) {
+function QuizResults({ score, maxScore, questions, answers, xpGained: serverXP, saveError, onRetry, onHome, verdict, reviewMode, invite }) {
+  const [inviteState, setInviteState] = useState("idle"); // idle | busy | done | hidden
+  const missed = answers.filter((a) => !a?.correct).length;
   const pct = Math.round((score / maxScore) * 100);
   const stars = pct >= 90 ? 3 : pct >= 60 ? 2 : pct >= 30 ? 1 : 0;
-  const xpGained = serverXP ?? (pct === 100 ? XP_REWARDS.QUIZ_COMPLETE + XP_REWARDS.PERFECT_SCORE : XP_REWARDS.QUIZ_COMPLETE);
+  const xpGained = serverXP ?? (reviewMode ? 0 : pct === 100 ? XP_REWARDS.QUIZ_COMPLETE + XP_REWARDS.PERFECT_SCORE : XP_REWARDS.QUIZ_COMPLETE);
 
   return (
     <div className="results-card">
       <Mascot mood={pct >= 60 ? "win" : pct >= 30 ? "happy" : "sad"} size={150} />
       <div className="results-stars">{"⭐".repeat(stars)}{"🌑".repeat(3 - stars)}</div>
       <h2 className="results-title">
-        {pct === 100 ? "Parfait !" : pct >= 60 ? "Bien joué !" : "Continue !"}
+        {pct === 100 ? (verdict?.perfect || "Parfait !") : pct >= 60 ? (verdict?.good || "Bien joué !") : (verdict?.keep || "Continue !")}
       </h2>
       <div className="results-score-circle">
         <span className="results-score-pct">{pct}%</span>
@@ -164,7 +166,27 @@ function QuizResults({ score, maxScore, questions, answers, xpGained: serverXP, 
       {saveError ? (
         <div className="results-xp-gained results-save-error">⚠️ Résultat non enregistré : {saveError}</div>
       ) : (
-        <div className="results-xp-gained">+{xpGained} XP gagnés 🎉</div>
+        xpGained > 0 ? <div className="results-xp-gained">+{xpGained} XP gagnés 🎉</div>
+          : <div className="results-xp-gained">Séance terminée, bravo ! 🔁</div>
+      )}
+
+      {(invite || inviteState === "done") && missed > 0 && inviteState !== "hidden" && (
+        <div className="review-invite">
+          {inviteState === "done" ? (
+            <p><b>🔁 C'est activé !</b> Je te reproposerai tes erreurs demain, puis dans 3 jours et dans 7 jours. Tu peux l'arrêter quand tu veux dans ton profil.</p>
+          ) : (
+            <>
+              <p><b>🔁 Veux-tu revoir tes erreurs ?</b> Je te les reproposerai demain, dans 3 jours puis dans 7 jours : c'est comme ça qu'on retient le mieux.</p>
+              <div className="review-invite-actions">
+                <button className="btn-retry" disabled={inviteState === "busy"}
+                  onClick={async () => { setInviteState("busy"); try { await invite.onEnable(); setInviteState("done"); } catch { setInviteState("idle"); } }}>
+                  Activer</button>
+                <button className="btn-home" disabled={inviteState === "busy"}
+                  onClick={() => { invite.onDismiss(); setInviteState("hidden"); }}>Pas maintenant</button>
+              </div>
+            </>
+          )}
+        </div>
       )}
 
       <div className="results-breakdown">
@@ -178,7 +200,7 @@ function QuizResults({ score, maxScore, questions, answers, xpGained: serverXP, 
       </div>
 
       <div className="results-actions">
-        <button className="btn-retry" onClick={onRetry}>🔄 Refaire</button>
+        {!reviewMode && <button className="btn-retry" onClick={onRetry}>🔄 Refaire</button>}
         <button className="btn-home" onClick={onHome}>🏠 Accueil</button>
       </div>
     </div>
@@ -186,7 +208,7 @@ function QuizResults({ score, maxScore, questions, answers, xpGained: serverXP, 
 }
 
 // Composant principal Quiz
-export default function Quiz({ quizId, questions, onActivity, onHome, onScene }) {
+export default function Quiz({ quizId, questions, onActivity, onHome, onScene, verdict, onSubmit, reviewMode, invite }) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState([]);
   const [answered, setAnswered] = useState(false);
@@ -216,7 +238,7 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene })
   }, [showExplanation]);
 
   const handleQuit = () => {
-    if (window.confirm("Quitter le quiz ? Ta progression sur ce quiz sera perdue.")) onHome();
+    if (window.confirm(reviewMode ? "Quitter la révision ? Tes réponses de cette séance seront perdues." : "Quitter le quiz ? Ta progression sur ce quiz sera perdue.")) onHome();
   };
 
   const handleAnswer = async (isCorrect, value) => {
@@ -235,7 +257,7 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene })
     if (currentIdx === questions.length - 1) {
       try {
         const payload = questions.map((q, i) => ({ id: q.id, value: newAnswers[i]?.value ?? null }));
-        const { activity } = await api.post(`/quizzes/${quizId}/results`, { answers: payload });
+        const { activity } = await (onSubmit ? onSubmit(payload) : api.post(`/quizzes/${quizId}/results`, { answers: payload }));
         setServerXP(activity?.gained ?? null);
         onActivity?.(activity);
       } catch (e) {
@@ -280,6 +302,9 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene })
         saveError={saveError}
         onRetry={handleRetry}
         onHome={onHome}
+        verdict={verdict}
+        reviewMode={reviewMode}
+        invite={invite}
       />
     );
   }

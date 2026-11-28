@@ -17,6 +17,27 @@ Scanne tes cours en photo, laisse l'IA (Claude) créer un résumé et des quiz, 
 - 🛠️ **Espace admin** (PIN) : profils, appels IA évités, tokens, stockage, journal des connexions, images, export
 - 🔄 **`update-freebox.sh`** : mise à jour (manuelle ou automatique chaque nuit) avec sauvegarde de `/data` et retour arrière automatique
 
+## 🎓 Niveau scolaire
+
+Chaque enfant choisit lui-même sa classe (CP → études supérieures) dans son profil (menu Profil → « Mon niveau »).
+Le niveau précis est transmis à l'IA pour adapter résumés et quiz ; le palier (primaire / collège / lycée et +)
+règle le ton de l'interface. Les résumés et quiz sont mis en cache par niveau. Visible et modifiable dans `/admin`.
+
+## 🔁 Révision espacée
+
+Optionnelle, activée ou désactivée par l'enfant lui-même (menu Profil, ou invitation après un quiz raté).
+Chaque question ratée revient à J+1, J+3 puis J+7 (réussie : étape suivante ; ratée : retour à J+1).
+Séance courte (10 questions max) sans appel IA, +20 XP la première séance du jour. Données : `data/review/<profil>.json`.
+Désactivée, la file est conservée mais plus alimentée ; suivi dans `/admin`.
+
+## 🛠️ Module d'administration (`/admin`)
+
+Page séparée de l'app des enfants : `https://ton-domaine/admin` (connexion par `ADMIN_PIN`, cookie distinct des profils).
+Installable comme une app (menu du navigateur → « Installer l'application »).
+Tableaux de bord : vue d'ensemble, enfants (temps passé, sessions, scores), résultats (questions les plus ratées),
+IA (appels, cache, coût estimé), système (disque, connexions, journal), images. Exports CSV/JSON.
+Le temps passé est mesuré dans `data/usage.json` (écran visible uniquement).
+
 ## 🚀 Installation
 
 👉 **[INSTALLATION.md](INSTALLATION.md)** — guide complet pas à pas (création de la VM sur la Freebox, Docker, `.env`, premier démarrage, mises à jour, sauvegardes, dépannage).

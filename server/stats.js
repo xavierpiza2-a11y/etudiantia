@@ -6,7 +6,7 @@
 
 import { config } from "./config.js";
 import { paths, updateJSON, readJSON } from "./store.js";
-import { today } from "./profiles.js";
+import { today, getProfile } from "./profiles.js";
 
 const emptyKind = () => ({ calls: 0, cacheHits: 0, inputTokens: 0, outputTokens: 0 });
 const emptyStats = () => ({ totals: { summarize: emptyKind(), quiz: emptyKind() }, daily: {} });
@@ -54,14 +54,21 @@ export async function getStats() {
 
 // Vérifie le garde-fou journalier avant un appel IA. Lève une erreur 429 si dépassé.
 export async function assertWithinDailyLimit(profileId) {
-  if (!config.dailyAiLimit || config.dailyAiLimit <= 0) return;
+  // Limite propre au profil (réglée dans /admin) sinon limite générale du .env.
+  // Valeur propre au profil : 0 = IA suspendue pour ce profil.
+  const profile = await getProfile(profileId);
+  const own = Number.isInteger(profile?.aiLimit) && profile.aiLimit >= 0 ? profile.aiLimit : null;
+  const limit = own !== null ? own : config.dailyAiLimit;
+  if (own === null && (!limit || limit <= 0)) return;
   const s = await getStats();
   const used = s.daily[today()]?.[profileId] || 0;
-  if (used >= config.dailyAiLimit) {
+  if (used >= limit) {
     throw Object.assign(
       new Error(
-        `Limite quotidienne atteinte (${config.dailyAiLimit} analyses/quiz par jour). ` +
-          `Tu peux continuer à réviser tes cours déjà enregistrés. Réessaie demain !`
+        limit === 0
+          ? "L'analyse par IA est suspendue pour ce profil. Tu peux réviser tes cours déjà enregistrés."
+          : `Limite quotidienne atteinte (${limit} analyses/quiz par jour). ` +
+            `Tu peux continuer à réviser tes cours déjà enregistrés. Réessaie demain !`
       ),
       { status: 429, code: "daily_limit" }
     );

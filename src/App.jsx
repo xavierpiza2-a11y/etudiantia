@@ -12,7 +12,11 @@ import Summary from "./components/Summary";
 import Quiz from "./components/Quiz";
 import Dashboard from "./components/Dashboard";
 import CourseList from "./components/CourseList";
-import AdminPanel from "./components/admin/AdminPanel";
+import useUsagePing from "./hooks/useUsagePing";
+import LevelPicker from "./components/LevelPicker";
+import Review from "./components/Review";
+import { toneFor } from "./lib/tone";
+import { tierOf } from "../shared/levels.js";
 
 // Toast de notification XP (+ nouveaux badges)
 function XPToast({ gain, badges = [], onDone }) {
@@ -37,13 +41,17 @@ function XPToast({ gain, badges = [], onDone }) {
 export default function App() {
   const [session, setSession] = useState(null); // null = chargement
   const [profile, setProfile] = useState(null);
-  const [page, setPage] = useState("home"); // "home" | "course" | "quiz" | "dashboard" | "courses" | "admin"
+  const [page, setPage] = useState("home"); // "home" | "course" | "quiz" | "dashboard" | "courses" | "review"
   const [activeCourse, setActiveCourse] = useState(null);
   const [activeQuiz, setActiveQuiz] = useState(null);
   const [xpToast, setXPToast] = useState(null);
   const [generatingQuiz, setGeneratingQuiz] = useState(false);
   const [quizError, setQuizError] = useState(null);
   const [quizScene, setQuizScene] = useState("quiz"); // "quiz" | "results"
+  const [levelOpen, setLevelOpen] = useState(false);
+  const [levelFirst, setLevelFirst] = useState(false);
+  const [levelBusy, setLevelBusy] = useState(false);
+  const [review, setReview] = useState(null); // { enabled, pending, dueNow, nextDue, doneToday }
 
   const resetNavigation = () => {
     setPage("home");
@@ -75,8 +83,13 @@ export default function App() {
   }, [refreshSession]);
 
   // Applique le résultat d'une action (XP gagnée, badges, profil mis à jour)
+  const refreshReview = useCallback(async () => {
+    try { setReview(await api.get("/review")); } catch { /* sans importance */ }
+  }, []);
+
   const handleActivity = (activity) => {
     if (!activity) return;
+    refreshReview();
     if (activity.profile) setProfile(activity.profile);
     if (activity.gained) setXPToast({ gain: activity.gained, badges: activity.newBadges || [], key: Date.now() });
   };
@@ -157,6 +170,49 @@ export default function App() {
   };
 
   // ── Rendu ────────────────────────────────────────────────────────────────
+  // Niveau scolaire : on le demande une fois par session tant que l'enfant ne l'a pas choisi
+  useEffect(() => {
+    if (!profile || profile.disabled || profile.schoolLevel) return;
+    let asked = false;
+    try { asked = !!sessionStorage.getItem(`etudiantia_lv_${profile.id}`); } catch { /* ignore */ }
+    if (!asked) { setLevelFirst(true); setLevelOpen(true); }
+  }, [profile?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const closeLevel = () => {
+    setLevelOpen(false);
+    try { if (profile) sessionStorage.setItem(`etudiantia_lv_${profile.id}`, "1"); } catch { /* ignore */ }
+  };
+  const saveLevel = async (levelId) => {
+    setLevelBusy(true);
+    try {
+      const out = await api.patch("/me", { schoolLevel: levelId });
+      setProfile(out.profile);
+      setLevelOpen(false);
+    } catch { /* on garde la fenêtre ouverte : l'enfant peut réessayer */ } finally { setLevelBusy(false); }
+  };
+
+  // Révision espacée : nombre de questions à revoir aujourd'hui
+  useEffect(() => {
+    if (profile && !profile.disabled && profile.reviewEnabled) refreshReview();
+    else setReview(null);
+  }, [profile?.id, profile?.reviewEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const patchMe = async (body) => {
+    const out = await api.patch("/me", body);
+    setProfile(out.profile);
+    return out;
+  };
+  const toggleReview = () => patchMe({ reviewEnabled: !profile.reviewEnabled }).catch(() => {});
+  const enableReviewFromQuiz = async () => {
+    const out = await api.post("/review/enable-from-quiz", { quizId: activeQuiz?.quizId });
+    setProfile(out.profile);
+    setReview({ enabled: true, ...out.summary });
+  };
+  const dismissReviewInvite = () => patchMe({ reviewDismissed: true }).catch(() => {});
+
+  // Mesure du temps passé (admin /admin) — uniquement quand un profil actif est ouvert
+  useUsagePing(!!profile && !profile.disabled, page);
+
   if (!session) {
     return (
       <>
@@ -211,19 +267,23 @@ export default function App() {
     );
   }
 
-  const scene = page === "quiz" ? quizScene : "home";
+  const scene = page === "quiz" || page === "review" ? quizScene : "home";
+  const tier = tierOf(profile?.schoolLevel);
+  const tone = toneFor(tier);
 
   return (
-    <div className="app" data-focus={page === "quiz"}>
+    <div className="app" data-focus={page === "quiz" || page === "review"} data-tier={tier || undefined}>
       <SceneBackground scene={scene} />
       <Navbar
         profile={profile}
-        adminEnabled={session.adminEnabled}
         currentPage={page}
-        focus={page === "quiz"}
+        focus={page === "quiz" || page === "review"}
         onNavigate={handleNavigate}
         onSwitchProfile={handleSwitchProfile}
         onLogout={handleLogout}
+        onChangeLevel={() => { setLevelFirst(false); setLevelOpen(true); }}
+        onToggleReview={toggleReview}
+        reviewDue={profile?.reviewEnabled ? review?.dueNow || 0 : 0}
       />
 
       <main className="main-content">
@@ -231,16 +291,27 @@ export default function App() {
           <div className="home-page">
             <div className="home-hero">
               <div className="mascot-hero">
-                <Mascot mood="happy" size={118} />
+                <Mascot mood="happy" size={tone.mascot} />
                 <div className="speech">
-                  Salut <strong>{profile.name}</strong> ! On révise quoi aujourd'hui ?
+                  {tone.speech(profile.name)}
                 </div>
               </div>
-              <h1 className="hero-title">Scanne. Révise. <span className="hero-accent">Progresse.</span></h1>
-              <p className="hero-sub">Prends en photo ton cours et laisse l'IA créer ton quiz personnalisé.</p>
+              <h1 className="hero-title">{tone.title} <span className="hero-accent">{tone.accent}</span></h1>
+              <p className="hero-sub">{tone.sub}</p>
             </div>
+            {profile.reviewEnabled && review && review.dueNow > 0 && (
+              <button className="review-banner" onClick={() => setPage("review")}>
+                <span className="review-banner-icon">🔁</span>
+                <span><b>{review.dueNow} question{review.dueNow > 1 ? "s" : ""} à revoir aujourd'hui</b><small>Une séance courte, sans IA</small></span>
+                <span className="review-banner-go">Go ›</span>
+              </button>
+            )}
             <Upload onComplete={handleUploadComplete} />
           </div>
+        )}
+
+        {page === "review" && (
+          <Review onActivity={handleActivity} onHome={handleHome} onScene={setQuizScene} verdict={tone.verdict} />
         )}
 
         {page === "courses" && <CourseList onOpenCourse={handleOpenCourse} />}
@@ -265,15 +336,17 @@ export default function App() {
             onActivity={handleActivity}
             onHome={handleHome}
             onScene={setQuizScene}
+            verdict={tone.verdict}
+            invite={!profile.reviewEnabled && !profile.reviewDismissed ? { onEnable: enableReviewFromQuiz, onDismiss: dismissReviewInvite } : null}
           />
         )}
 
         {page === "dashboard" && <Dashboard profile={profile} />}
-
-        {page === "admin" && (
-          <AdminPanel isAdmin={session.isAdmin} onSessionChange={refreshSession} />
-        )}
       </main>
+
+      {levelOpen && (
+        <LevelPicker current={profile.schoolLevel} first={levelFirst} busy={levelBusy} onSelect={saveLevel} onClose={closeLevel} />
+      )}
 
       {xpToast && (
         <XPToast key={xpToast.key} gain={xpToast.gain} badges={xpToast.badges} onDone={() => setXPToast(null)} />
