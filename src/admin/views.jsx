@@ -94,7 +94,14 @@ function KidDetail({ p, onBack, reload }) {
         <div className="muted sm">Choix de l'enfant : il l'active ou la désactive lui-même dans son profil.</div>
       </div>
       <div className="card">
-        <div className="row sp"><b>🎯 Défi du jour</b>
+        <div className="row sp"><b>🎚️ Confiance (30 j)</b></div>
+        {p.calibration.answered === 0 ? <div className="muted sm">Pas encore de réponses avec confiance déclarée.</div> : (
+          <div className="muted sm" style={{ marginTop: 4 }}>
+            💪 Sûr(e) : {p.calibration.sureRight + p.calibration.sureWrong} réponses, {Math.round((p.calibration.sureRight / Math.max(1, p.calibration.sureRight + p.calibration.sureWrong)) * 100)} % justes
+            {" · "}🤔 Pas sûr(e) : {p.calibration.unsureRight + p.calibration.unsureWrong}, {Math.round((p.calibration.unsureRight / Math.max(1, p.calibration.unsureRight + p.calibration.unsureWrong)) * 100)} % justes
+            {p.calibration.sureWrong > 0 && <><br /><b style={{ color: "var(--red)" }}>⚠️ {p.calibration.sureWrong} fois « sûr(e) mais faux »</b> : notions à reprendre.</>}
+          </div>)}
+        <div className="row sp" style={{ marginTop: 12 }}><b>🎯 Défi du jour</b>
           <span className={`pill ${p.challenge.doneToday ? "" : "mid"}`}>{p.challenge.doneToday ? "fait aujourd'hui" : "pas encore fait"}</span></div>
         <div className="muted sm" style={{ marginTop: 4 }}>
           Série : {p.challenge.streak} j · {p.challenge.done30d} défi{p.challenge.done30d > 1 ? "s" : ""} (30 j)

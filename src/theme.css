@@ -701,3 +701,22 @@ input, select, textarea { font-family: var(--font-body); }
 .fc-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--ink); }
 .fc-yes { background: #86efac; } .fc-no { background: #fecaca; } .fc-flip { background: var(--gold); }
 @media (prefers-reduced-motion: reduce) { .fc-face { transition: none; } }
+
+/* ── Confiance et passage du cours ── */
+.confidence-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 2px 0 12px; }
+.confidence-q { font-family: var(--font-display); font-weight: 700; color: var(--text-muted); font-size: .95rem; margin-right: 2px; }
+.confidence-chip { min-height: 44px; padding: 0 14px; border: 3px solid var(--ink); border-radius: 999px; background: #fff; color: var(--ink);
+  font-family: var(--font-display); font-weight: 700; cursor: pointer; }
+.confidence-chip.on { background: var(--gold); box-shadow: 0 3px 0 var(--ink); }
+.feedback-sure { font-weight: 800; }
+.confidence-notes { margin: 10px 0; padding: 10px 12px; background: #fff; border: 3px solid var(--ink); border-radius: 14px; text-align: left; }
+.confidence-notes p { margin: 4px 0; font-weight: 700; color: var(--ink); }
+.passage-btn { margin-top: 10px; min-height: 46px; padding: 0 16px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink);
+  font-family: var(--font-display); font-weight: 700; cursor: pointer; box-shadow: 0 3px 0 var(--ink); }
+.passage-hit { background: var(--green-bg); border: 3px solid var(--ink); border-radius: 14px; padding: 10px 12px; margin: 8px 0; }
+.passage-hit p, .passage-summary p { margin: 4px 0 0; font-weight: 700; color: var(--ink); }
+.passage-summary { padding: 6px 2px; }
+.passage-label { font-family: var(--font-display); font-size: .8rem; font-weight: 700; color: var(--purple-d); text-transform: uppercase; }
+.passage-none { color: var(--text-muted); font-weight: 700; }
+.passage-list { margin: 8px 0; padding-left: 20px; font-weight: 700; color: var(--ink); }
+.passage-list li { margin: 6px 0; }

@@ -12,7 +12,7 @@ const TABS = [
   { id: "dashboard", label: "Progrès", icon: "🏆", img: "nav_progress" },
 ];
 
-function ProfileSheet({ profile, levelInfo, onClose, onSwitchProfile, onLogout, onChangeLevel, onToggleReview }) {
+function ProfileSheet({ profile, levelInfo, onClose, onSwitchProfile, onLogout, onChangeLevel, onToggleReview, onToggleConfidence }) {
   const run = (fn) => () => {
     onClose();
     fn();
@@ -37,6 +37,9 @@ function ProfileSheet({ profile, levelInfo, onClose, onSwitchProfile, onLogout, 
         <button className="sheet-btn" role="switch" aria-checked={!!profile.reviewEnabled} onClick={run(onToggleReview)}>
           🔁 Révision espacée : {profile.reviewEnabled ? "activée ✅" : "désactivée"}
         </button>
+        <button className="sheet-btn" role="switch" aria-checked={profile.confidenceEnabled !== false} onClick={run(onToggleConfidence)}>
+          🎚️ Confiance avant de répondre : {profile.confidenceEnabled !== false ? "activée ✅" : "désactivée"}
+        </button>
         <button className="sheet-btn sheet-btn-lock" onClick={run(onLogout)}>🔒 Verrouiller l'application</button>
         <button className="sheet-close" onClick={onClose}>Fermer</button>
       </div>
@@ -45,7 +48,7 @@ function ProfileSheet({ profile, levelInfo, onClose, onSwitchProfile, onLogout, 
 }
 
 export default function Navbar({
-  profile, currentPage, focus, onNavigate, onSwitchProfile, onLogout, onChangeLevel, onToggleReview, reviewDue = 0,
+  profile, currentPage, focus, onNavigate, onSwitchProfile, onLogout, onChangeLevel, onToggleReview, onToggleConfidence, reviewDue = 0,
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const levelInfo = profile ? getLevelFromXP(profile.xp || 0) : null;
@@ -132,6 +135,7 @@ export default function Navbar({
           onLogout={onLogout}
           onChangeLevel={onChangeLevel}
           onToggleReview={onToggleReview}
+          onToggleConfidence={onToggleConfidence}
         />
       )}
     </>

@@ -274,6 +274,18 @@ adminRouter.get("/dashboard", wrap(async (_req, res) => {
       quizzes30d: mine30.length,
       avgScore30d: avg(mine30.map((r) => r.percentage)),
       courseCount: courses.filter((c) => c.profileId === p.id).length,
+      calibration: (() => {
+        // Confiance déclarée avant de répondre (30 j) : l'enfant sait-il ce qu'il sait ?
+        const c = { answered: 0, sureRight: 0, sureWrong: 0, unsureRight: 0, unsureWrong: 0 };
+        for (const r of mine30) {
+          for (const a of r.answers || []) {
+            if (a.confidence !== "sure" && a.confidence !== "unsure") continue;
+            c.answered += 1;
+            c[`${a.confidence}${a.correct ? "Right" : "Wrong"}`] += 1;
+          }
+        }
+        return c;
+      })(),
       aiToday: stats.daily[todayKey]?.[p.id] || 0,
       challenge: (() => {
         const c = challenges.get(p.id);

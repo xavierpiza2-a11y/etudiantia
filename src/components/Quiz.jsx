@@ -1,4 +1,5 @@
 // src/components/Quiz.jsx
+import PassageSheet from "./PassageSheet";
 import { useState, useEffect, useRef } from "react";
 import { api } from "../lib/api";
 import { XP_REWARDS, isAnswerCorrect } from "../hooks/useXP";
@@ -148,6 +149,8 @@ const TYPE_META = {
 function QuizResults({ score, maxScore, questions, answers, xpGained: serverXP, saveError, onRetry, onHome, verdict, reviewMode, invite }) {
   const [inviteState, setInviteState] = useState("idle"); // idle | busy | done | hidden
   const missed = answers.filter((a) => !a?.correct).length;
+  const sureWrong = answers.filter((a) => a?.confidence === "sure" && !a.correct).length;
+  const unsureRight = answers.filter((a) => a?.confidence === "unsure" && a.correct).length;
   const pct = Math.round((score / maxScore) * 100);
   const stars = pct >= 90 ? 3 : pct >= 60 ? 2 : pct >= 30 ? 1 : 0;
   const xpGained = serverXP ?? (reviewMode ? 0 : pct === 100 ? XP_REWARDS.QUIZ_COMPLETE + XP_REWARDS.PERFECT_SCORE : XP_REWARDS.QUIZ_COMPLETE);
@@ -189,10 +192,17 @@ function QuizResults({ score, maxScore, questions, answers, xpGained: serverXP, 
         </div>
       )}
 
+      {(sureWrong > 0 || unsureRight > 0) && (
+        <div className="confidence-notes">
+          {sureWrong > 0 && <p>⚠️ Tu étais <b>sûr(e)</b> de {sureWrong} réponse{sureWrong > 1 ? "s" : ""} fausse{sureWrong > 1 ? "s" : ""} : ce sont les notions à corriger en priorité.</p>}
+          {unsureRight > 0 && <p>🍀 Tu as eu <b>juste</b> {unsureRight} fois sans être sûr(e) : fais-toi un peu plus confiance !</p>}
+        </div>
+      )}
+
       <div className="results-breakdown">
         {questions.map((q, i) => (
           <div key={q.id} className={`result-row ${answers[i]?.correct ? "ok" : "ko"}`}>
-            <span>{answers[i]?.correct ? "✅" : "❌"}</span>
+            <span>{answers[i]?.correct ? "✅" : "❌"}{answers[i]?.confidence === "sure" ? "💪" : answers[i]?.confidence === "unsure" ? "🤔" : ""}</span>
             <span className="result-q-text">{q.question.replace("____", "___")}</span>
             <span className="result-pts">+{answers[i]?.correct ? q.points : 0}</span>
           </div>
@@ -208,7 +218,7 @@ function QuizResults({ score, maxScore, questions, answers, xpGained: serverXP, 
 }
 
 // Composant principal Quiz
-export default function Quiz({ quizId, questions, onActivity, onHome, onScene, verdict, onSubmit, reviewMode, invite, quitMessage }) {
+export default function Quiz({ quizId, questions, onActivity, onHome, onScene, verdict, onSubmit, reviewMode, invite, quitMessage, confidence = false }) {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState([]);
   const [answered, setAnswered] = useState(false);
@@ -219,7 +229,18 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene, v
   const [serverXP, setServerXP] = useState(null);
   const [saveError, setSaveError] = useState(null);
 
+  const [conf, setConf] = useState(null); // « sure » | « unsure » | null (pour la question en cours)
+  const [passages, setPassages] = useState(null);
+  const [passageOpen, setPassageOpen] = useState(false);
   const feedbackRef = useRef(null);
+
+  // « Revoir le passage » : seulement pour un vrai quiz de cours (pas révision / défi)
+  useEffect(() => {
+    if (reviewMode || !quizId) return undefined;
+    let alive = true;
+    api.get(`/quizzes/${quizId}/passages`).then((r) => alive && r.available && setPassages(r)).catch(() => {});
+    return () => { alive = false; };
+  }, [quizId, reviewMode]);
 
   const current = questions[currentIdx];
   const meta = TYPE_META[current?.type] || TYPE_META.qcm;
@@ -248,7 +269,7 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene, v
 
     const pts = isCorrect ? current.points : 0;
     const newScore = score + pts;
-    const newAnswers = [...answers, { correct: isCorrect, value, points: pts }];
+    const newAnswers = [...answers, { correct: isCorrect, value, points: pts, confidence: conf }];
 
     setScore(newScore);
     setAnswers(newAnswers);
@@ -256,7 +277,7 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene, v
     // Dernière question : le serveur calcule le score officiel, l'XP et les badges
     if (currentIdx === questions.length - 1) {
       try {
-        const payload = questions.map((q, i) => ({ id: q.id, value: newAnswers[i]?.value ?? null }));
+        const payload = questions.map((q, i) => ({ id: q.id, value: newAnswers[i]?.value ?? null, confidence: newAnswers[i]?.confidence ?? null }));
         const { activity } = await (onSubmit ? onSubmit(payload) : api.post(`/quizzes/${quizId}/results`, { answers: payload }));
         setServerXP(activity?.gained ?? null);
         onActivity?.(activity);
@@ -275,6 +296,7 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene, v
       setAnswered(false);
       setShowExplanation(false);
       setLastCorrect(null);
+      setConf(null);
     }
   };
 
@@ -284,6 +306,7 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene, v
     setAnswered(false);
     setShowExplanation(false);
     setLastCorrect(null);
+    setConf(null);
     setFinished(false);
     setScore(0);
     setServerXP(null);
@@ -335,6 +358,14 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene, v
           <span className="question-pts">+{current.points} pts</span>
         </div>
 
+        {confidence && !answered && (
+          <div className="confidence-row" role="group" aria-label="Ton niveau de confiance">
+            <span className="confidence-q">Tu en es sûr(e) ?</span>
+            <button className={`confidence-chip ${conf === "sure" ? "on" : ""}`} aria-pressed={conf === "sure"} onClick={() => setConf(conf === "sure" ? null : "sure")}>💪 Sûr(e)</button>
+            <button className={`confidence-chip ${conf === "unsure" ? "on" : ""}`} aria-pressed={conf === "unsure"} onClick={() => setConf(conf === "unsure" ? null : "unsure")}>🤔 Pas sûr(e)</button>
+          </div>
+        )}
+
         {current.type === "qcm" && (
           <QCMQuestion question={current} onAnswer={handleAnswer} answered={answered} />
         )}
@@ -354,6 +385,12 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene, v
             <p className="feedback-title">
               {lastCorrect ? `✅ +${current.points} pts !` : "❌ Pas tout à fait…"}
             </p>
+            {answers[currentIdx]?.confidence === "sure" && !lastCorrect && (
+              <p className="feedback-note feedback-sure">⚠️ Tu étais sûr(e) : c'est exactement ce genre d'erreur qu'il faut corriger !</p>
+            )}
+            {answers[currentIdx]?.confidence === "unsure" && lastCorrect && (
+              <p className="feedback-note feedback-sure">🍀 Tu avais raison : fais-toi confiance !</p>
+            )}
             <p className="feedback-explanation">{current.explanation}</p>
             {current.why_not && (
               <p className="feedback-note feedback-whynot">
@@ -365,9 +402,16 @@ export default function Quiz({ quizId, questions, onActivity, onHome, onScene, v
                 <strong>💡 Astuce :</strong> {current.tip}
               </p>
             )}
+            {passages && !lastCorrect && (
+              <button className="passage-btn" onClick={() => setPassageOpen(true)}>📖 Revoir le passage</button>
+            )}
           </div>
         )}
       </div>
+
+      {passageOpen && passages && (
+        <PassageSheet data={passages} index={passages.byQuestion?.[current.id] ?? null} onClose={() => setPassageOpen(false)} />
+      )}
 
       {/* Bouton suivant : barre fixe en bas de l'écran, à portée du pouce */}
       {showExplanation && (

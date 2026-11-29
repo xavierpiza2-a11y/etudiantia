@@ -24,6 +24,7 @@ import { recordPing } from "./usage.js";
 import { enqueueMisses, reviewSummary, buildSession, completeSession } from "./review.js";
 import { challengeSummary, buildChallengeSession, completeChallenge } from "./challenge.js";
 import { buildCards, rateCards } from "./flashcards.js";
+import { matchPassages } from "./passages.js";
 import { isValidLevel } from "../shared/levels.js";
 import {
   XP_REWARDS, isAnswerCorrect, QUIZ_MIN_QUESTIONS, QUIZ_MAX_QUESTIONS,
@@ -140,7 +141,7 @@ router.patch("/me", profileGuard, wrap(async (req, res) => {
     if (body.schoolLevel !== null && !isValidLevel(body.schoolLevel)) return res.status(400).json({ error: "Niveau scolaire invalide." });
     patch.schoolLevel = body.schoolLevel;
   }
-  for (const key of ["reviewEnabled", "reviewDismissed"]) {
+  for (const key of ["reviewEnabled", "reviewDismissed", "confidenceEnabled"]) {
     if (body[key] !== undefined) {
       if (typeof body[key] !== "boolean") return res.status(400).json({ error: "Valeur invalide." });
       patch[key] = body[key];
@@ -397,12 +398,29 @@ router.get("/quizzes/:id", profileGuard, wrap(async (req, res) => {
 }));
 
 // ── Résultat : le score, l'XP et les badges sont calculés par le serveur ──
+// « Revoir le passage » : point clé du cours lié à chaque question (recherche de mots, sans IA)
+router.get("/quizzes/:id/passages", profileGuard, wrap(async (req, res) => {
+  const quiz = await getQuiz(req.params.id);
+  if (!quiz || quiz.profileId !== req.profile.id) return res.status(404).json({ error: "not_found" });
+  const course = await getOwnedCourse(quiz.courseId, req.profile.id);
+  if (!course?.summary) return res.json({ available: false });
+  const keyPoints = Array.isArray(course.summary.key_points) ? course.summary.key_points.map(String) : [];
+  res.json({
+    available: true,
+    title: course.summary.title || "Ton cours",
+    summary: course.summary.summary || "",
+    keyPoints,
+    byQuestion: matchPassages(quiz.questions, keyPoints),
+  });
+}));
+
 router.post("/quizzes/:id/results", profileGuard, wrap(async (req, res) => {
   const quiz = await getQuiz(req.params.id);
   if (!quiz || quiz.profileId !== req.profile.id) return res.status(404).json({ error: "not_found" });
 
   const sent = Array.isArray(req.body?.answers) ? req.body.answers : [];
   const byId = new Map(sent.map((a) => [a?.id, a?.value]));
+  const confById = new Map(sent.map((a) => [a?.id, a?.confidence])); // « sure » | « unsure » | rien
 
   let score = 0;
   let maxScore = 0;
@@ -412,7 +430,8 @@ router.post("/quizzes/:id/results", profileGuard, wrap(async (req, res) => {
     const points = correct ? q.points : 0;
     score += points;
     maxScore += q.points;
-    return { id: q.id, value: value ?? null, correct, points };
+    const c = confById.get(q.id);
+    return { id: q.id, value: value ?? null, correct, points, confidence: c === "sure" || c === "unsure" ? c : null };
   });
 
   const percentage = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;

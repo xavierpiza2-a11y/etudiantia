@@ -222,6 +222,7 @@ export default function App() {
     setProfile(out.profile);
     setReview({ enabled: true, ...out.summary });
   };
+  const toggleConfidence = () => patchMe({ confidenceEnabled: !profile.confidenceEnabled }).catch(() => {});
   const dismissReviewInvite = () => patchMe({ reviewDismissed: true }).catch(() => {});
 
   // Mesure du temps passé (admin /admin) — uniquement quand un profil actif est ouvert
@@ -297,6 +298,7 @@ export default function App() {
         onLogout={handleLogout}
         onChangeLevel={() => { setLevelFirst(false); setLevelOpen(true); }}
         onToggleReview={toggleReview}
+        onToggleConfidence={toggleConfidence}
         reviewDue={profile?.reviewEnabled ? review?.dueNow || 0 : 0}
       />
 
@@ -376,6 +378,7 @@ export default function App() {
             onHome={handleHome}
             onScene={setQuizScene}
             verdict={tone.verdict}
+            confidence={profile.confidenceEnabled}
             invite={!profile.reviewEnabled && !profile.reviewDismissed ? { onEnable: enableReviewFromQuiz, onDismiss: dismissReviewInvite } : null}
           />
         )}

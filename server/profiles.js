@@ -48,6 +48,7 @@ export const publicProfile = (p) => ({
   schoolLevel: p.schoolLevel || null,
   reviewEnabled: !!p.reviewEnabled,
   reviewDismissed: !!p.reviewDismissed,
+  confidenceEnabled: p.confidenceEnabled !== false, // activé par défaut
 });
 
 export async function listProfiles() {
@@ -117,7 +118,7 @@ export async function updateProfile(id, patch) {
       else if (isValidLevel(patch.schoolLevel)) p.schoolLevel = patch.schoolLevel;
       else throw Object.assign(new Error("Niveau scolaire invalide."), { status: 400 });
     }
-    for (const key of ["reviewEnabled", "reviewDismissed"]) {
+    for (const key of ["reviewEnabled", "reviewDismissed", "confidenceEnabled"]) {
       if (patch[key] !== undefined) {
         if (typeof patch[key] !== "boolean") throw Object.assign(new Error("Valeur invalide."), { status: 400 });
         p[key] = patch[key];

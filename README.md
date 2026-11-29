@@ -23,6 +23,14 @@ Chaque enfant choisit lui-même sa classe (CP → études supérieures) dans son
 Le niveau précis est transmis à l'IA pour adapter résumés et quiz ; le palier (primaire / collège / lycée et +)
 règle le ton de l'interface. Les résumés et quiz sont mis en cache par niveau. Visible et modifiable dans `/admin`.
 
+## 🎚️ Confiance et 📖 « Revoir le passage »
+
+Avant de répondre, l'enfant peut indiquer « 💪 Sûr(e) » ou « 🤔 Pas sûr(e) » (facultatif, désactivable dans son profil).
+Le bilan met en avant les « sûr mais faux » (à corriger en priorité) et les « pas sûr mais juste ».
+Après une erreur, « 📖 Revoir le passage » affiche le point clé du cours lié à la question, sans quitter le quiz.
+Le rapprochement se fait sans IA (recoupement de mots, l'explication pèse plus que l'énoncé) ; sans correspondance
+suffisante, seul le résumé est montré. Calibration par enfant visible dans `/admin`.
+
 ## 🎯 Défi du jour et 🃏 Flashcards
 
 Sans appel IA (aucun coût) : tout est construit à partir des quiz et des résumés déjà enregistrés.
