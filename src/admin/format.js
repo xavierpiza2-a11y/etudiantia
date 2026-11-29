@@ -29,5 +29,5 @@ export const fmtUptime = (sec) => {
 };
 export const ACTIVITY_LABELS = {
   home: "Accueil / scan", course: "Résumé de cours", quiz: "Quiz", courses: "Liste des cours",
-  dashboard: "Progrès", upload: "Envoi de photos", review: "Révision espacée", challenge: "Défi du jour", flashcards: "Flashcards", other: "Autre",
+  dashboard: "Progrès", upload: "Envoi de photos", review: "Révision espacée", challenge: "Défi du jour", flashcards: "Flashcards", notions: "Mes notions", other: "Autre",
 };

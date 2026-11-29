@@ -10,7 +10,14 @@ function Filled({ text }) {
   );
 }
 
-export default function Flashcards({ courseId, onHome, onActivity }) {
+const qs = (courseId, notion) => {
+  const p = [];
+  if (courseId) p.push(`courseId=${encodeURIComponent(courseId)}`);
+  if (notion) p.push(`notion=${encodeURIComponent(notion)}`);
+  return p.length ? `?${p.join("&")}` : "";
+};
+
+export default function Flashcards({ courseId, notion = null, onHome, onActivity }) {
   const [state, setState] = useState({ loading: true });
   const [i, setI] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -20,11 +27,11 @@ export default function Flashcards({ courseId, onHome, onActivity }) {
 
   useEffect(() => {
     let alive = true;
-    api.get(`/flashcards${courseId ? `?courseId=${courseId}` : ""}`)
+    api.get(`/flashcards${qs(courseId, notion)}`)
       .then((r) => alive && setState({ loading: false, ...r }))
       .catch((e) => alive && setState({ loading: false, error: e.message }));
     return () => { alive = false; };
-  }, [courseId]);
+  }, [courseId, notion]);
 
   const finish = async (all) => {
     if (sent.current) return;
@@ -50,7 +57,7 @@ export default function Flashcards({ courseId, onHome, onActivity }) {
 
   const restart = () => {
     sent.current = false; setEnd(null); setRatings([]); setI(0); setFlipped(false); setState({ loading: true });
-    api.get(`/flashcards${courseId ? `?courseId=${courseId}` : ""}`).then((r) => setState({ loading: false, ...r })).catch((e) => setState({ loading: false, error: e.message }));
+    api.get(`/flashcards${qs(courseId, notion)}`).then((r) => setState({ loading: false, ...r })).catch((e) => setState({ loading: false, error: e.message }));
   };
 
   if (state.loading) return <p className="loading-text">Je prépare tes cartes…</p>;

@@ -19,6 +19,7 @@ import { getUsage } from "./usage.js";
 import { loadReview } from "./review.js";
 import { loadChallenge, computeStreak } from "./challenge.js";
 import { loadFlash } from "./flashcards.js";
+import { computeNotions, summarizeNotions } from "./notions.js";
 
 const pkg = JSON.parse(await fs.readFile(new URL("../package.json", import.meta.url), "utf8"));
 
@@ -249,7 +250,9 @@ adminRouter.get("/dashboard", wrap(async (_req, res) => {
   const reviews = new Map();
   const challenges = new Map();
   const flashes = new Map();
+  const notionsBy = new Map();
   for (const p of profiles) {
+    notionsBy.set(p.id, await computeNotions(p.id).catch(() => []));
     reviews.set(p.id, await loadReview(p.id));
     challenges.set(p.id, await loadChallenge(p.id));
     flashes.set(p.id, await loadFlash(p.id));
@@ -285,6 +288,10 @@ adminRouter.get("/dashboard", wrap(async (_req, res) => {
           }
         }
         return c;
+      })(),
+      notions: (() => {
+        const list = notionsBy.get(p.id) || [];
+        return { ...summarizeNotions(list), toReview: list.filter((n) => n.status === "todo").slice(0, 6).map((n) => n.label) };
       })(),
       aiToday: stats.daily[todayKey]?.[p.id] || 0,
       challenge: (() => {

@@ -8,7 +8,7 @@
 import { paths, updateJSON, readJSON } from "./store.js";
 import { today } from "./profiles.js";
 
-export const VIEWS = ["home", "course", "quiz", "courses", "dashboard", "upload", "review", "challenge", "flashcards", "other"];
+export const VIEWS = ["home", "course", "quiz", "courses", "dashboard", "upload", "review", "challenge", "flashcards", "notions", "other"];
 const KEEP_DAYS = 400;
 const empty = () => ({ daily: {}, lastSeen: {} });
 

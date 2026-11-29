@@ -17,6 +17,7 @@ import LevelPicker from "./components/LevelPicker";
 import Review from "./components/Review";
 import Challenge from "./components/Challenge";
 import Flashcards from "./components/Flashcards";
+import Notions from "./components/Notions";
 import { toneFor } from "./lib/tone";
 import { tierOf } from "../shared/levels.js";
 
@@ -43,7 +44,7 @@ function XPToast({ gain, badges = [], onDone }) {
 export default function App() {
   const [session, setSession] = useState(null); // null = chargement
   const [profile, setProfile] = useState(null);
-  const [page, setPage] = useState("home"); // "home" | "course" | "quiz" | "dashboard" | "courses" | "review" | "challenge" | "flashcards"
+  const [page, setPage] = useState("home"); // "home" | "course" | "quiz" | "dashboard" | "courses" | "review" | "challenge" | "flashcards" | "notions"
   const [activeCourse, setActiveCourse] = useState(null);
   const [activeQuiz, setActiveQuiz] = useState(null);
   const [xpToast, setXPToast] = useState(null);
@@ -55,6 +56,7 @@ export default function App() {
   const [levelBusy, setLevelBusy] = useState(false);
   const [challenge, setChallenge] = useState(null); // { available, size, done, correct, total, streak, flashcards }
   const [flashCourse, setFlashCourse] = useState(null); // null = toutes les cartes
+  const [flashNotion, setFlashNotion] = useState(null); // clé de notion, ou null
   const [review, setReview] = useState(null); // { enabled, pending, dueNow, nextDue, doneToday }
 
   const resetNavigation = () => {
@@ -334,12 +336,20 @@ export default function App() {
               </button>
             )}
             {challenge?.flashcards > 0 && (
-              <button className="flash-entry" onClick={() => { setFlashCourse(null); setPage("flashcards"); }}>
+              <button className="flash-entry" onClick={() => { setFlashCourse(null); setFlashNotion(null); setPage("flashcards"); }}>
                 🃏 Flashcards <small>{challenge.flashcards} cartes</small>
               </button>
             )}
+            <button className="flash-entry" onClick={() => setPage("notions")}>📊 Mes notions</button>
             <Upload onComplete={handleUploadComplete} />
           </div>
+        )}
+
+        {page === "notions" && (
+          <Notions
+            onHome={handleHome}
+            onStudy={({ notion = null, courseId = null }) => { setFlashNotion(notion); setFlashCourse(courseId); setPage("flashcards"); }}
+          />
         )}
 
         {page === "challenge" && (
@@ -347,7 +357,7 @@ export default function App() {
         )}
 
         {page === "flashcards" && (
-          <Flashcards courseId={flashCourse} onActivity={handleActivity} onHome={handleHome} />
+          <Flashcards courseId={flashCourse} notion={flashNotion} onActivity={handleActivity} onHome={handleHome} />
         )}
 
         {page === "review" && (
@@ -366,7 +376,7 @@ export default function App() {
             onStartQuiz={handleStartQuiz}
             generating={generatingQuiz}
             error={quizError}
-            onOpenFlashcards={() => { setFlashCourse(activeCourse.id); setPage("flashcards"); }}
+            onOpenFlashcards={() => { setFlashCourse(activeCourse.id); setFlashNotion(null); setPage("flashcards"); }}
           />
         )}
 

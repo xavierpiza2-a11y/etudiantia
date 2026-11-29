@@ -101,6 +101,12 @@ function KidDetail({ p, onBack, reload }) {
             {" · "}🤔 Pas sûr(e) : {p.calibration.unsureRight + p.calibration.unsureWrong}, {Math.round((p.calibration.unsureRight / Math.max(1, p.calibration.unsureRight + p.calibration.unsureWrong)) * 100)} % justes
             {p.calibration.sureWrong > 0 && <><br /><b style={{ color: "var(--red)" }}>⚠️ {p.calibration.sureWrong} fois « sûr(e) mais faux »</b> : notions à reprendre.</>}
           </div>)}
+        <div className="row sp" style={{ marginTop: 12 }}><b>📊 Notions</b></div>
+        {!p.notions || p.notions.total === 0 ? <div className="muted sm">Pas encore de bilan (aucun quiz terminé).</div> : (
+          <div className="muted sm" style={{ marginTop: 4 }}>
+            ✅ {p.notions.ok} acquise{p.notions.ok > 1 ? "s" : ""} · 📌 {p.notions.todo} à revoir · 🌱 {p.notions.new} à confirmer
+            {p.notions.toReview.length > 0 && <><br /><b>À revoir :</b> {p.notions.toReview.join(" · ")}</>}
+          </div>)}
         <div className="row sp" style={{ marginTop: 12 }}><b>🎯 Défi du jour</b>
           <span className={`pill ${p.challenge.doneToday ? "" : "mid"}`}>{p.challenge.doneToday ? "fait aujourd'hui" : "pas encore fait"}</span></div>
         <div className="muted sm" style={{ marginTop: 4 }}>

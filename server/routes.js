@@ -24,6 +24,7 @@ import { recordPing } from "./usage.js";
 import { enqueueMisses, reviewSummary, buildSession, completeSession } from "./review.js";
 import { challengeSummary, buildChallengeSession, completeChallenge } from "./challenge.js";
 import { buildCards, rateCards } from "./flashcards.js";
+import { computeNotions, summarizeNotions } from "./notions.js";
 import { matchPassages } from "./passages.js";
 import { isValidLevel } from "../shared/levels.js";
 import {
@@ -537,7 +538,14 @@ router.post("/challenge/complete", profileGuard, wrap(async (req, res) => {
 // ═══════════════════════════ FLASHCARDS ═════════════════════════════════
 router.get("/flashcards", profileGuard, wrap(async (req, res) => {
   const courseId = typeof req.query.courseId === "string" && isValidId(req.query.courseId) ? req.query.courseId : null;
-  res.json(await buildCards(req.profile.id, { courseId }));
+  const notion = typeof req.query.notion === "string" && /^[nc]:[A-Za-z0-9 _-]{1,80}$/.test(req.query.notion) ? req.query.notion : null;
+  res.json(await buildCards(req.profile.id, { courseId, notion }));
+}));
+
+// ═══════════════════════════ BILAN PAR NOTION ═══════════════════════════
+router.get("/notions", profileGuard, wrap(async (req, res) => {
+  const notions = await computeNotions(req.profile.id);
+  res.json({ notions, summary: summarizeNotions(notions) });
 }));
 
 router.post("/flashcards/rate", profileGuard, wrap(async (req, res) => {

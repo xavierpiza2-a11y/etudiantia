@@ -54,6 +54,7 @@ Format attendu :
       "options": ["A", "B", "C", "D"],
       "answer": "A",
       "explanation": "Pourquoi A est juste",
+      "notion": "Notion travaillée (2 à 4 mots)",
       "why_not": "Pourquoi B, C et D sont faux ou tentants",
       "tip": "Astuce pour retenir",
       "points": 10,
@@ -65,6 +66,7 @@ Format attendu :
       "question": "Affirmation à évaluer.",
       "answer": true,
       "explanation": "Pourquoi c'est vrai",
+      "notion": "Notion travaillée (2 à 4 mots)",
       "why_not": "Piège classique à éviter",
       "tip": "Astuce pour retenir",
       "points": 5,
@@ -77,6 +79,7 @@ Format attendu :
       "answer": "Paris",
       "hint": "Ville lumière",
       "explanation": "Pourquoi cette réponse",
+      "notion": "Notion travaillée (2 à 4 mots)",
       "why_not": "Erreur classique à éviter",
       "tip": "Astuce pour retenir",
       "points": 15,
@@ -90,7 +93,8 @@ Pour les QCM, la valeur de "answer" doit être EXACTEMENT l'une des chaînes de 
 Pédagogie (important) : pour CHAQUE question, ajoute ces champs, en français simple, concis :
 - "explanation" : pourquoi la bonne réponse est juste (1 à 2 phrases).
 - "why_not" : pour un QCM, pourquoi les autres choix sont faux ou tentants (1 à 2 phrases courtes). Pour vrai_faux et texte_a_trous, le piège ou l'erreur classique à éviter (1 phrase).
-- "tip" : une astuce mémo courte pour retenir (moyen mnémotechnique, image, lien logique), 1 phrase.`;
+- "tip" : une astuce mémo courte pour retenir (moyen mnémotechnique, image, lien logique), 1 phrase.
+- "notion" : la notion du cours travaillée par la question, en 2 à 4 mots, au singulier, sans verbe (ex. « Accord du participe passé »). Plusieurs questions sur la même notion doivent utiliser EXACTEMENT le même intitulé ; ne crée pas plus de notions que nécessaire.`;
 }
 
 // Extrait un objet JSON d'une réponse, même entourée de ```json ou de texte
@@ -273,6 +277,7 @@ function sanitizeQuestions(list) {
       explanation: String(q.explanation || "").slice(0, 600),
       ...(q.why_not ? { why_not: String(q.why_not).slice(0, 500) } : {}),
       ...(q.tip ? { tip: String(q.tip).slice(0, 300) } : {}),
+      ...(typeof q.notion === "string" && q.notion.trim() ? { notion: q.notion.trim().slice(0, 80) } : {}),
       points: Number.isFinite(Number(q.points)) && Number(q.points) > 0 ? Math.round(Number(q.points)) : 10,
       difficulty: ["facile", "moyen", "difficile"].includes(q.difficulty) ? q.difficulty : "moyen",
     };

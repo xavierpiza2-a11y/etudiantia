@@ -9,6 +9,7 @@ import { paths, updateJSON, readJSON } from "./store.js";
 import { today } from "./profiles.js";
 import { collectPool, weightedPick } from "./pool.js";
 import { XP_REWARDS } from "../shared/gamification.js";
+import { notionOf } from "./notions.js";
 
 export const SESSION_CARDS = 15;
 const KEEP_SESSIONS = 120;
@@ -49,13 +50,18 @@ function pointCard(p) {
   };
 }
 
-export async function buildCards(profileId, { courseId = null } = {}) {
+export async function buildCards(profileId, { courseId = null, notion = null } = {}) {
   const [pool, flash] = await Promise.all([collectPool(profileId), loadFlash(profileId)]);
   let items = [
     ...pool.questions.map((x) => ({ card: () => questionCard(x), key: x.key, courseId: x.courseId, kind: "question" })),
     ...pool.points.map((x) => ({ card: () => pointCard(x), key: x.key, courseId: x.courseId, kind: "point" })),
   ];
   if (courseId) items = items.filter((x) => x.courseId === courseId);
+  if (notion) {
+    // Cartes d'une notion : uniquement les questions de cette notion (pas les points clés)
+    const byKey = new Map(pool.questions.map((x) => [x.key, notionOf(x.q, { id: x.courseId, summary: { title: x.courseTitle } }).key]));
+    items = items.filter((x) => x.kind === "question" && byKey.get(x.key) === notion);
+  }
   const weight = (it) => {
     const s = flash.cards[it.key];
     let w = it.kind === "point" ? 0.6 : 1;
