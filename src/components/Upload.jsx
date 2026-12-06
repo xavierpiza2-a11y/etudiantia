@@ -69,6 +69,10 @@ function CameraCapture({ onCapture, onClose, onNative }) {
   const [error, setError] = useState(null);
   const [torchOn, setTorchOn] = useState(false);
   const [torchMsg, setTorchMsg] = useState("");
+  const [ratio, setRatio] = useState(3 / 4); // proportions réelles de l'image de la caméra
+  const [zoomCaps, setZoomCaps] = useState(null); // { min, max } si le téléphone sait dézoomer
+  const [zoom, setZoom] = useState(1);
+  const [info, setInfo] = useState("");
   // Téléphone / tablette : on affiche toujours le bouton flash (la détection du navigateur n'est pas fiable)
   const isTouch = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
 
@@ -76,20 +80,37 @@ function CameraCapture({ onCapture, onClose, onNative }) {
     let cancelled = false;
     const start = async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: { ideal: "environment" },
-            width: { ideal: 1080 },
-            height: { ideal: 1920 },
-          },
-          audio: false,
-        });
+        // On demande l'image COMPLÈTE du capteur (3:4, haute résolution) : le portrait 9:16 d'avant
+        // obligeait beaucoup de téléphones à recadrer l'image, d'où l'effet « zoom ».
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: "environment" },
+              width: { ideal: 3024 },
+              height: { ideal: 4032 },
+              aspectRatio: { ideal: 3 / 4 },
+              resizeMode: { ideal: "none" },
+            },
+            audio: false,
+          });
+        } catch (err) {
+          if (err?.name === "NotAllowedError" || err?.name === "SecurityError") throw err;
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+        }
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
         }
         streamRef.current = stream;
         videoRef.current.srcObject = stream;
+        const track = stream.getVideoTracks()[0];
+        const caps = track?.getCapabilities?.() || {};
+        if (caps.zoom && Number.isFinite(caps.zoom.min) && caps.zoom.min < 1) {
+          setZoomCaps({ min: caps.zoom.min, max: caps.zoom.max });
+        }
+        const st = track?.getSettings?.() || {};
+        if (st.width && st.height) setRatio(st.width / st.height);
         setReady(true);
       } catch (e) {
         setError("Impossible d'accéder à la caméra : " + e.message);
@@ -123,30 +144,42 @@ function CameraCapture({ onCapture, onClose, onNative }) {
     }
   };
 
+  // Dézoomer (ultra grand-angle) quand le téléphone le permet
+  const applyZoom = async (value) => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return;
+    try {
+      await track.applyConstraints({ advanced: [{ zoom: value }] });
+      setZoom(value);
+    } catch {
+      setTorchMsg("Zoom indisponible sur cette caméra.");
+    }
+  };
+
+  // Quand la vidéo démarre : proportions exactes + petit rappel de la résolution (4 s)
+  const onVideoReady = () => {
+    const v = videoRef.current;
+    if (!v?.videoWidth || !v?.videoHeight) return;
+    setRatio(v.videoWidth / v.videoHeight);
+    setInfo(`${v.videoWidth}×${v.videoHeight}`);
+    setTimeout(() => setInfo(""), 4000);
+  };
+
   // Ouvre l'appareil photo natif du téléphone (qui a toujours son flash)
   const ouvrirNatif = () => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     onNative?.();
   };
 
-  // On enregistre exactement la zone visible à l'écran (plein écran portrait)
+  // On enregistre l'image COMPLÈTE de la caméra (aucun rognage)
   const capture = () => {
     const video = videoRef.current;
     const vw = video.videoWidth;
     const vh = video.videoHeight;
-    const boxW = video.clientWidth || 1;
-    const boxH = video.clientHeight || 1;
-    const boxRatio = boxW / boxH;
-    let sw = vw;
-    let sh = vh;
-    if (vw / vh > boxRatio) sw = vh * boxRatio; // vidéo plus large que l'écran : on rogne les côtés
-    else sh = vw / boxRatio; // vidéo plus haute : on rogne haut/bas
-    const sx = (vw - sw) / 2;
-    const sy = (vh - sh) / 2;
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(sw);
-    canvas.height = Math.round(sh);
-    canvas.getContext("2d").drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    canvas.width = vw;
+    canvas.height = vh;
+    canvas.getContext("2d").drawImage(video, 0, 0, vw, vh);
     canvas.toBlob(
       (blob) => {
         if (blob) onCapture(blob);
@@ -165,11 +198,27 @@ function CameraCapture({ onCapture, onClose, onNative }) {
         </div>
       ) : (
         <>
-          <video ref={videoRef} autoPlay playsInline muted className="camera-video-full" />
+          <div className="camera-stage" style={{ "--r": ratio }}>
+            <video ref={videoRef} autoPlay playsInline muted className="camera-video-full" onLoadedMetadata={onVideoReady} />
+            <div className="camera-frame-full" />
+            {info && <div className="camera-info" role="status">{info}</div>}
+          </div>
           {!ready && <div className="camera-loading">Démarrage de la caméra…</div>}
-          <div className="camera-frame-full" />
           <div className="camera-topbar">
             <button className="camera-round" onClick={onClose} aria-label="Fermer">✕</button>
+            {zoomCaps && ready && (
+              <div className="camera-zoom" role="group" aria-label="Zoom">
+                {[zoomCaps.min, 1].map((z) => (
+                  <button
+                    key={z}
+                    className={`camera-round camera-zoom-btn ${Math.abs(zoom - z) < 0.05 ? "camera-round-on" : ""}`}
+                    onClick={() => applyZoom(z)}
+                  >
+                    ×{String(Math.round(z * 10) / 10).replace(".", ",")}
+                  </button>
+                ))}
+              </div>
+            )}
             {isTouch && ready && (
               <button
                 className={`camera-round ${torchOn ? "camera-round-on" : ""}`}

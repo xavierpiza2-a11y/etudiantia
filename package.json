@@ -1,7 +1,7 @@
 {
   "name": "etudiantia",
   "private": true,
-  "version": "2.8.0",
+  "version": "2.8.1",
   "description": "Etudiantia — scanne tes cours, génère des quiz, progresse avec XP et badges. Auto-hébergé (Docker).",
   "type": "module",
   "engines": {
