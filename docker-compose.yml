@@ -5,7 +5,7 @@ services:
     container_name: etudiantia
     restart: unless-stopped
     ports:
-      - "${HOST_PORT:-8080}:3000"
+      - "127.0.0.1:${HOST_PORT:-8080}:3000"
     env_file: .env
     environment:
       TZ: ${TZ:-Europe/Paris}
